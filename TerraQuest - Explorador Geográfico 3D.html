@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b14" />
+  <title>TerraQuest | Explorador Geográfico 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Fredoka', 'sans-serif'],
+          },
+          colors: {
+            void: '#070b14',
+            panel: '#111827',
+            card: '#1e293b',
+            accent: '#10b981',
+            gold: '#f59e0b',
+            cyber: '#06b6d4',
+            crimson: '#f43f5e'
+          },
+          animation: {
+            'float': 'float 3.2s ease-in-out infinite',
+            'clay-stop': 'clayStop 1.6s steps(4, end) infinite',
+            'pulse-glow': 'pulseGlow 2.2s infinite',
+            'pop': 'pop 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+            'shake': 'shake 0.45s cubic-bezier(.36,.07,.19,.97) both'
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0px) rotate(-1deg)' },
+              '50%': { transform: 'translateY(-6px) rotate(1.5deg)' },
+            },
+            clayStop: {
+              '0%, 100%': { transform: 'translateY(0px) rotate(-1.5deg) scale(1.02, 0.98)' },
+              '25%': { transform: 'translateY(-4px) rotate(1deg) scale(0.99, 1.02)' },
+              '50%': { transform: 'translateY(-6px) rotate(2deg) scale(1.01, 0.99)' },
+              '75%': { transform: 'translateY(-2px) rotate(-0.5deg) scale(0.98, 1.02)' }
+            },
+            pulseGlow: {
+              '0%, 100%': { boxShadow: '0 6px 0 #047857, 0 12px 24px rgba(16, 185, 129, 0.35), inset 0 2px 0 rgba(255,255,255,0.45)' },
+              '50%': { boxShadow: '0 6px 0 #047857, 0 16px 34px rgba(16, 185, 129, 0.65), inset 0 2px 0 rgba(255,255,255,0.65)' },
+            },
+            pop: {
+              '0%': { transform: 'scale(0.9)', opacity: '0' },
+              '100%': { transform: 'scale(1)', opacity: '1' },
+            },
+            shake: {
+              '10%, 90%': { transform: 'translate3d(-2px, 0, 0)' },
+              '20%, 80%': { transform: 'translate3d(4px, 0, 0)' },
+              '30%, 50%, 70%': { transform: 'translate3d(-6px, 0, 0)' },
+              '40%, 60%': { transform: 'translate3d(6px, 0, 0)' }
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* =========================================================================
+       TEMA 1 (POR DEFECTO): STOP-MOTION PLASTILINA / CLAYMATION (60 FPS iOS)
+       ========================================================================= */
+    body.theme-clay {
+      background-color: #2b211a;
+      background-image:
+        radial-gradient(circle at 18% 14%, rgba(251, 191, 36, 0.16), transparent 44%),
+        radial-gradient(circle at 82% 82%, rgba(244, 114, 182, 0.13), transparent 48%),
+        radial-gradient(rgba(255, 248, 231, 0.04) 1px, transparent 0),
+        radial-gradient(rgba(15, 10, 6, 0.18) 1px, transparent 0);
+      background-size: 100% 100%, 100% 100%, 14px 14px, 19px 19px;
+      background-position: 0 0, 0 0, 0 0, 7px 9px;
+      color: #fffbeb;
+    }
+    body.theme-clay header,
+    body.theme-clay nav.md\:hidden {
+      background-color: rgba(54, 41, 32, 0.94) !important;
+      border-color: #785942 !important;
+    }
+    body.theme-clay .bg-panel,
+    body.theme-clay .dark\:bg-panel {
+      background-color: #3d2e23 !important;
+      border-color: #6b4e39 !important;
+    }
+    body.theme-clay .card-3d {
+      border-radius: 26px 32px 28px 30px / 30px 26px 32px 28px !important;
+      box-shadow:
+        0 9px 0 #1f1610,
+        0 18px 28px rgba(0, 0, 0, 0.52),
+        inset 4px 5px 10px rgba(255, 245, 225, 0.24),
+        inset -4px -6px 12px rgba(15, 10, 6, 0.48) !important;
+    }
+    body.theme-clay .btn-3d {
+      border-radius: 20px 24px 21px 23px / 23px 20px 24px 21px !important;
+      transition: transform 0.14s steps(2, end), box-shadow 0.14s steps(2, end) !important;
+      box-shadow:
+        0 5px 0 #1a120d,
+        0 9px 14px rgba(0, 0, 0, 0.35),
+        inset 3px 4px 7px rgba(255, 250, 240, 0.34),
+        inset -3px -4px 8px rgba(15, 10, 6, 0.42) !important;
+    }
+    body.theme-clay .btn-3d:active:not(:disabled) {
+      transform: translateY(4px) scale(1.02, 0.97) !important;
+      box-shadow:
+        0 1px 0 #1a120d,
+        inset 2px 3px 5px rgba(255, 250, 240, 0.28) !important;
+    }
+    body.theme-clay .btn-3d-hero {
+      border-radius: 28px 34px 30px 32px / 32px 28px 34px 30px !important;
+      background: linear-gradient(145deg, #34d399, #10b981 60%, #059669) !important;
+      border-color: #a7f3d0 !important;
+      box-shadow:
+        0 9px 0 #064e3b,
+        0 18px 30px rgba(16, 185, 129, 0.42),
+        inset 5px 6px 12px rgba(255, 255, 255, 0.55),
+        inset -5px -7px 12px rgba(6, 78, 59, 0.55) !important;
+      transition: transform 0.14s steps(2, end) !important;
+    }
+    body.theme-clay .btn-3d-hero:active {
+      transform: translateY(6px) scale(1.02, 0.96) !important;
+    }
+    body.theme-clay .animate-float {
+      animation: clayStop 1.6s steps(4, end) infinite !important;
+    }
+
+    /* =========================================================================
+       TEMA 2: NEON LINES (CYBERPUNK WIREFRAME / LÍNEAS NEÓN)
+       ========================================================================= */
+    body.theme-neon {
+      background-color: #03030a;
+      background-image:
+        linear-gradient(rgba(6, 182, 212, 0.09) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(236, 72, 153, 0.09) 1px, transparent 1px);
+      background-size: 28px 28px;
+      color: #e0f2fe;
+    }
+    body.theme-neon header,
+    body.theme-neon nav.md\:hidden {
+      background-color: rgba(4, 5, 16, 0.94) !important;
+      border-color: #06b6d4 !important;
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.35);
+    }
+    body.theme-neon .bg-panel,
+    body.theme-neon .dark\:bg-panel {
+      background-color: rgba(7, 9, 24, 0.92) !important;
+      border: 1.5px solid #06b6d4 !important;
+    }
+    body.theme-neon .card-3d {
+      border: 1.5px solid #22d3ee !important;
+      box-shadow:
+        0 0 16px rgba(34, 211, 238, 0.25),
+        inset 0 0 14px rgba(236, 72, 153, 0.14) !important;
+    }
+    body.theme-neon .btn-3d {
+      border: 1.5px solid #ec4899 !important;
+      box-shadow:
+        0 0 10px rgba(236, 72, 153, 0.32),
+        inset 0 0 6px rgba(34, 211, 238, 0.2) !important;
+    }
+    body.theme-neon .btn-3d-hero {
+      background: #050816 !important;
+      color: #22d3ee !important;
+      border: 2px solid #22d3ee !important;
+      box-shadow:
+        0 0 24px rgba(34, 211, 238, 0.65),
+        inset 0 0 16px rgba(236, 72, 153, 0.45) !important;
+    }
+
+    /* =========================================================================
+       TEMA 3: MAPA PIRATA ANTIGUO
+       ========================================================================= */
+    body.theme-pirate.dark {
+      background-color: #160f09;
+      color: #fef3c7;
+    }
+    body.theme-pirate.dark .bg-panel {
+      background-color: #24180e;
+      border-color: #5c3a21;
+    }
+
+    /* Relieves 3D Arcade (Base para Cabina Espacial / Solar Claro) */
+    .card-3d {
+      box-shadow: 0 6px 0 rgba(15, 23, 42, 0.14), 0 12px 24px -6px rgba(2, 6, 23, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+    html.dark .card-3d {
+      box-shadow: 0 6px 0 #050811, 0 14px 28px -6px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+    .btn-3d {
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.22), inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+    }
+    html.dark .btn-3d {
+      box-shadow: 0 4px 0 #030712, inset 0 1.5px 0 rgba(255, 255, 255, 0.14);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #030712;
+    }
+    .btn-3d-hero {
+      box-shadow: 0 7px 0 #047857, 0 15px 30px rgba(16, 185, 129, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.55);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-3d-hero:active {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 #047857;
+    }
+    .btn-3d-gold {
+      box-shadow: 0 4px 0 #b45309, 0 8px 16px rgba(245, 158, 11, 0.25), inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+    }
+    .btn-3d-gold:active { transform: translateY(3px); box-shadow: 0 1px 0 #b45309; }
+    .btn-3d-crimson {
+      box-shadow: 0 4px 0 #9f1239, 0 8px 16px rgba(244, 63, 94, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+    }
+    .btn-3d-crimson:active { transform: translateY(3px); box-shadow: 0 1px 0 #9f1239; }
+
+    .text-3d-brand {
+      text-shadow: 0 2px 0 rgba(6, 78, 59, 0.45), 0 4px 12px rgba(6, 182, 212, 0.25);
+    }
+    .silhouette-glow {
+      filter: brightness(0) invert(1) drop-shadow(0 4px 12px rgba(6, 182, 212, 0.9));
+    }
+    html:not(.dark) .silhouette-glow {
+      filter: brightness(0) invert(0.18) sepia(1) saturate(5) hue-rotate(155deg) drop-shadow(0 4px 10px rgba(6, 182, 212, 0.45));
+    }
+    @keyframes xpFloat {
+      0% { transform: translate(-50%, 0) scale(0.85); opacity: 1; }
+      100% { transform: translate(-50%, -62px) scale(1.2); opacity: 0; }
+    }
+    .xp-toast { animation: xpFloat 1.15s ease-out forwards; pointer-events: none; }
+    .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-void dark:text-slate-100 font-sans min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white transition-colors duration-200">
+
+  <!-- CAPA DE PARTÍCULAS FLOTANTES -->
+  <div id="fx-layer" class="fixed inset-0 pointer-events-none z-50 overflow-hidden"></div>
+
+  <!-- CABECERA SUPERIOR COMPACTA -->
+  <header class="sticky top-0 z-40 backdrop-blur-xl bg-white/90 dark:bg-panel/90 border-b border-slate-200 dark:border-slate-800/90 shadow-md">
+    <div class="max-w-6xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 min-w-0">
+
+      <!-- LOGO 3D ORBITAL TERRAQUEST -->
+      <div class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-shrink" onclick="UI.switchTab('play')">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-b from-slate-800 to-slate-950 p-0.5 shadow-[0_4px_0_#020617,0_8px_16px_rgba(6,182,212,0.28)] border border-cyan-400/40 flex-shrink-0">
+          <svg viewBox="0 0 64 64" class="w-full h-full">
+            <defs>
+              <radialGradient id="globe3dOcean" cx="32%" cy="28%" r="70%">
+                <stop offset="0%" stop-color="#67e8f9"/>
+                <stop offset="35%" stop-color="#0284c7"/>
+                <stop offset="80%" stop-color="#1e1b4b"/>
+                <stop offset="100%" stop-color="#090d16"/>
+              </radialGradient>
+              <linearGradient id="land3dGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#6ee7b7"/>
+                <stop offset="55%" stop-color="#10b981"/>
+                <stop offset="100%" stop-color="#047857"/>
+              </linearGradient>
+              <linearGradient id="ring3dGold" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#f59e0b"/>
+                <stop offset="50%" stop-color="#fef08a"/>
+                <stop offset="100%" stop-color="#ea580c"/>
+              </linearGradient>
+            </defs>
+            <path d="M 8,37 A 25,9 -18 0,1 56,27" fill="none" stroke="#d97706" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+            <ellipse cx="32" cy="56" rx="14" ry="3.5" fill="#000" opacity="0.55"/>
+            <circle cx="32" cy="33" r="19" fill="url(#globe3dOcean)"/>
+            <path d="M20,25 Q26,20 31,24 T36,31 Q33,38 26,37 T19,30 Z" fill="url(#land3dGrad)"/>
+            <path d="M38,24 Q45,23 47,29 T42,39 Q38,37 39,31 Z" fill="url(#land3dGrad)"/>
+            <path d="M27,41 Q33,40 35,45 T28,49 Z" fill="url(#land3dGrad)"/>
+            <ellipse cx="25" cy="22" rx="7" ry="3.5" transform="rotate(-28 25 22)" fill="#ffffff" opacity="0.38"/>
+            <path d="M 56,27 A 25,9 -18 0,1 8,37" fill="none" stroke="url(#ring3dGold)" stroke-width="4" stroke-linecap="round"/>
+            <polygon points="32,4 35.5,12 43,13.5 36.5,17 32,24 27.5,17 21,13.5 28.5,12" fill="#fbbf24" stroke="#fffbeb" stroke-width="0.8"/>
+            <circle cx="32" cy="13.5" r="2.2" fill="#0f172a"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1">
+            <span class="font-display font-extrabold text-base sm:text-xl tracking-tight bg-gradient-to-b from-emerald-300 via-cyan-300 to-amber-300 bg-clip-text text-transparent text-3d-brand truncate">
+              TerraQuest
+            </span>
+            <span id="pool-badge-header" class="hidden sm:inline-block text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">
+              195 ONU
+            </span>
+          </div>
+          <p data-i18n="brandSubtitle" class="text-[10px] text-slate-500 dark:text-slate-400 leading-none hidden sm:block">Atlas Arcade Familiar</p>
+        </div>
+      </div>
+
+      <!-- NAVEGACIÓN ESCRITORIO / TABLET -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-200/80 dark:bg-slate-900/95 p-1.5 rounded-2xl border border-slate-300/70 dark:border-slate-800 shadow-inner">
+        <button onclick="UI.switchTab('play')" data-nav="play" class="nav-btn px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+          <span>🎮</span> <span data-i18n="navPlay">Jugar</span>
+        </button>
+        <button onclick="UI.openHangarModal()" data-nav="hangar" class="nav-btn px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 text-amber-500 hover:bg-amber-500/15">
+          <span>🎭</span> <span data-i18n="navHangar">Hangar</span>
+        </button>
+        <button onclick="UI.switchTab('codex')" data-nav="codex" class="nav-btn px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+          <span>📖</span> <span data-i18n="navCodex">Códice</span>
+        </button>
+        <button onclick="UI.switchTab('travel')" data-nav="travel" class="nav-btn px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+          <span>🛂</span> <span data-i18n="navPassport">Pasaporte</span>
+        </button>
+        <button onclick="UI.switchTab('ranking')" data-nav="ranking" class="nav-btn px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+          <span>🏆</span> <span data-i18n="navRanking">Ranking</span>
+        </button>
+      </nav>
+
+      <!-- CONTROLES DE JUGADOR, IDIOMA Y AJUSTES -->
+      <div class="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
+        <!-- Jugador activo -->
+        <button onclick="UI.openProfileModal()" class="btn-3d flex items-center gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-2xl bg-slate-200/90 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+          <span id="header-avatar" class="text-base sm:text-xl leading-none">🧭</span>
+          <div class="text-left leading-tight">
+            <div class="flex items-center gap-1">
+              <span id="header-player-name" class="text-[11px] sm:text-xs font-extrabold truncate max-w-[58px] sm:max-w-[95px]">Jugador 1</span>
+              <span class="text-[9px] text-slate-400">▼</span>
+            </div>
+            <div class="flex items-center gap-1 text-[10px] font-bold">
+              <span id="header-player-lvl" class="text-emerald-500">Nv.1</span>
+              <span class="text-slate-500">•</span>
+              <span id="header-player-stamps" class="text-amber-500">🛂 50</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- Selector rápido ES / EN -->
+        <button onclick="I18N.toggleLanguage()" id="btn-lang" title="Cambiar Idioma / Switch Language" class="btn-3d px-2 h-9 sm:h-10 rounded-xl bg-cyan-500/15 text-cyan-400 border border-cyan-500/40 font-extrabold text-[11px] sm:text-xs">
+          ES
+        </button>
+
+        <!-- Botón Ajustes (Pool 195 países, Dificultad, Audio, PWA) -->
+        <button onclick="UI.openSettingsModal()" title="Ajustes / Settings" class="btn-3d w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200/90 dark:bg-slate-800 flex items-center justify-center text-sm sm:text-base border border-slate-300 dark:border-slate-700">
+          ⚙️
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-24 md:pb-10">
+
+    <!-- AVISO DE ESCUDO CRIOGÉNICO SALVADOR DE RACHA -->
+    <div id="shield-saved-banner" class="hidden mb-4 rounded-3xl p-3.5 sm:p-4 bg-gradient-to-r from-cyan-600 via-sky-600 to-indigo-600 text-white shadow-[0_6px_0_#0c4a6e,0_14px_24px_rgba(6,182,212,0.38)] border-2 border-cyan-200/75 animate-pop">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="text-3xl flex-shrink-0 animate-bounce">❄️🛡️</span>
+          <div class="min-w-0">
+            <div id="shield-saved-title" class="font-display font-bold text-sm sm:text-base leading-snug">¡Tu Escudo Criogénico salvó tu racha!</div>
+            <p id="shield-saved-sub" class="text-xs text-cyan-100 truncate">Órbita protegida sin perder tus días acumulados.</p>
+          </div>
+        </div>
+        <button onclick="UI.dismissShieldBanner()" class="btn-3d px-3 py-1.5 rounded-xl bg-slate-950/80 text-cyan-200 text-xs font-extrabold flex-shrink-0">OK</button>
+      </div>
+    </div>
+
+    <!-- ALERTA DE DUELO PENDIENTE -->
+    <div id="duel-alert-banner" class="hidden mb-4 rounded-3xl p-4 bg-gradient-to-r from-rose-600 via-orange-600 to-amber-500 text-white shadow-[0_6px_0_#881337,0_14px_28px_rgba(225,29,72,0.4)] border-2 border-amber-200/70 animate-pop">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-3 text-center sm:text-left">
+          <span class="text-3xl sm:text-4xl animate-bounce">⚔️</span>
+          <div>
+            <div data-i18n="duelBannerTag" class="text-[10px] font-extrabold uppercase tracking-wider text-amber-200">¡Guante Lanzado • Duelo Familiar!</div>
+            <h3 id="duel-alert-title" class="font-display font-bold text-base sm:text-xl leading-snug">¡Te han retado!</h3>
+            <p id="duel-alert-sub" class="text-xs text-amber-100">Mismas 7 preguntas, dificultad ajustada a tu edad.</p>
+          </div>
+        </div>
+        <button onclick="GameEngine.acceptPendingDuel()" data-i18n="duelAcceptBtn" class="btn-3d w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-slate-950 text-amber-300 font-display font-extrabold text-sm sm:text-base whitespace-nowrap">
+          ⚡ ¡Aceptar Duelo!
+        </button>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 1: JUGAR (GLOBO 3D, MASCOTA GEO-BIT Y MODOS DE JUEGO)          -->
+    <!-- ===================================================================== -->
+    <section id="tab-play" class="tab-section space-y-4 sm:space-y-5">
+
+      <!-- SELECTOR RÁPIDO FAMILIAR + MODO INVITADO -->
+      <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2" id="quick-family-bar"></div>
+
+      <!-- TARJETA PRINCIPAL CON GLOBO 3D INTERACTIVO + MASCOTA GEO-BIT -->
+      <div class="card-3d bg-white dark:bg-panel rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 relative overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center relative z-10">
+
+          <!-- GLOBO TERRÁQUEO 3D INTERACTIVO -->
+          <div class="lg:col-span-4 flex flex-col items-center justify-center">
+            <div class="relative w-40 h-40 sm:w-48 sm:h-48 rounded-full bg-slate-950/90 border-2 border-cyan-500/35 shadow-[0_0_30px_rgba(6,182,212,0.22)] flex items-center justify-center overflow-hidden">
+              <canvas id="globe3d-canvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+              <span id="globe-target-tag" class="absolute bottom-2 px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-cyan-500/40 text-[10px] font-extrabold text-cyan-300 pointer-events-none">
+                🌍 Terra 3D
+              </span>
+            </div>
+          </div>
+
+          <!-- MASCOTA GEO-BIT MODULAR + BARRA DE NIVEL + MISIÓN COOPERATIVA -->
+          <div class="lg:col-span-8 flex flex-col sm:flex-row items-center gap-3.5 sm:gap-5">
+            <div class="relative flex-shrink-0">
+              <div id="geobit-container" class="w-24 h-24 sm:w-28 sm:h-28 animate-float cursor-pointer" onclick="UI.pokeGeoBit()"></div>
+              <button onclick="UI.openHangarModal()" data-i18n="customizeBtn" class="btn-3d absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-gradient-to-b from-cyan-300 to-cyan-500 text-slate-950">
+                🎭 Hangar
+              </button>
+            </div>
+
+            <div class="flex-1 text-center sm:text-left space-y-2.5 w-full min-w-0">
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                <span id="daily-orbit-pill" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-orange-500/15 text-orange-500 border border-orange-500/40">
+                  🔥 1d
+                </span>
+                <span id="astro-stamps-pill" onclick="UI.openHangarModal()" class="cursor-pointer px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-amber-500/15 text-amber-500 border border-amber-500/40">
+                  🛂 50
+                </span>
+                <span id="age-tier-pill" class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-cyan-500/15 text-cyan-500 border border-cyan-500/30">
+                  ⚖️ 1.0x
+                </span>
+                <span id="streak-pill" class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30">
+                  🎁 0/5
+                </span>
+              </div>
+
+              <div class="bg-slate-100 dark:bg-slate-950/80 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-inner">
+                <p id="geobit-speech" class="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 leading-relaxed"></p>
+              </div>
+
+              <!-- Progreso XP individual + Misión Cooperativa Familiar -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="space-y-1">
+                  <div class="flex justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                    <span id="xp-rank-title">Nv. 1</span>
+                    <span id="xp-progress-text">0 / 500 XP</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-300 dark:border-slate-800">
+                    <div id="xp-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 rounded-full transition-all duration-500" style="width: 10%"></div>
+                  </div>
+                </div>
+
+                <div class="space-y-1">
+                  <div class="flex justify-between text-[10px] font-bold text-amber-500">
+                    <span data-i18n="coopMissionLabel">👨‍👩‍👧‍👦 Reto Familiar</span>
+                    <span id="coop-progress-text">0 / 50</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-300 dark:border-slate-800">
+                    <div id="coop-progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-rose-500 rounded-full transition-all duration-500" style="width: 15%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- LOBBY DE MODOS DE JUEGO -->
+      <div id="game-lobby" class="space-y-4">
+        <!-- BOTÓN PROTAGONISTA ¡JUGAR YA! -->
+        <button onclick="GameEngine.startGame('flash')" class="btn-3d-hero w-full text-left group relative overflow-hidden rounded-3xl p-4 sm:p-6 bg-gradient-to-b from-emerald-400 via-emerald-500 to-teal-600 text-slate-950 border-2 border-emerald-200/80 animate-pulse-glow">
+          <div class="flex items-center justify-between gap-3">
+            <div class="space-y-1 min-w-0">
+              <div id="lobby-pool-tag" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-950/20 text-slate-950 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider">
+                ⚡ Radar Flash • +25% XP
+              </div>
+              <h2 data-i18n="playNowBtn" class="font-display font-extrabold text-2xl sm:text-4xl tracking-tight flex items-center gap-2">
+                🚀 ¡JUGAR YA!
+              </h2>
+              <p id="play-cta-motivation" class="text-xs sm:text-sm font-bold text-slate-950/90 leading-snug"></p>
+            </div>
+            <div class="flex flex-col items-center justify-center bg-slate-950/20 backdrop-blur-md rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 border border-slate-950/25 flex-shrink-0">
+              <span id="lobby-flash-count" class="font-display font-extrabold text-2xl sm:text-3xl leading-none">12</span>
+              <span data-i18n="challengesLabel" class="text-[9px] sm:text-[10px] uppercase tracking-wider font-extrabold mt-1">Retos</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- ACCIONES RÁPIDAS: MISIÓN RESCATE + INVITADO + DUELO -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 data-i18n="gameModesTitle" class="font-display font-bold text-sm sm:text-lg flex items-center gap-1.5">
+            🎯 Modos de Exploración
+          </h3>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="GameEngine.startGame('rescue')" class="btn-3d px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500/20 text-amber-400 border border-amber-500/40">
+              🚑 <span data-i18n="modeRescueShort">Rescate (2x)</span>
+            </button>
+            <button onclick="UI.openDuelModal()" class="btn-3d-crimson px-3 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-b from-rose-500 to-rose-600 text-white">
+              ⚔️ <span data-i18n="challengeBtn">Retar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- GRID DE 9 MODOS DE JUEGO COMPLETOS -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <button onclick="GameEngine.startGame('mixed')" class="btn-3d text-left p-3.5 rounded-3xl bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 hover:border-amber-400 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-400 flex items-center justify-center text-2xl flex-shrink-0">🎲</div>
+            <div class="min-w-0">
+              <h3 data-i18n="modeMixed" class="font-display font-bold text-base">Aventura Mixta</h3>
+              <p data-i18n="modeMixedDesc" class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">Combina banderas, capitales, siluetas, fronteras y enigmas.</p>
+            </div>
+          </button>
+
+          <button onclick="GameEngine.startGame('survival')" class="btn-3d text-left p-3.5 rounded-3xl bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 hover:border-rose-400 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/40 text-rose-400 flex items-center justify-center text-2xl flex-shrink-0">❤️</div>
+            <div class="min-w-0">
+              <h3 data-i18n="modeSurvival" class="font-display font-bold text-base">Supervivencia (3 Vidas)</h3>
+              <p data-i18n="modeSurvivalDesc" class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">Sin límite de rondas hasta perder tus 3 corazones. ¡Récord puro!</p>
+            </div>
+          </button>
+
+          <button onclick="GameEngine.startGame('sorter')" class="btn-3d text-left p-3.5 rounded-3xl bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 hover:border-cyan-400 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-400 flex items-center justify-center text-2xl flex-shrink-0">🧭</div>
+            <div class="min-w-0">
+              <h3 data-i18n="modeSorter" class="font-display font-bold text-base">Ordena el Mapa</h3>
+              <p data-i18n="modeSorterDesc" class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">Ordena 4 países de Norte a Sur o de mayor a menor superficie.</p>
+            </div>
+          </button>
+
+          <button onclick="GameEngine.startGame('borders')" class="btn-3d text-left p-3.5 rounded-3xl bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 hover:border-emerald-400 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-400 flex items-center justify-center text-2xl flex-shrink-0">🚧</div>
+            <div class="min-w-0">
+              <h3 data-i18n="modeBorders" class="font-display font-bold text-base">Desafío de Fronteras</h3>
+              <p data-i18n="modeBordersDesc" class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">Identifica qué país comparte frontera o descubre al intruso.</p>
+            </div>
+          </button>
+
+          <button onclick="GameEngine.startGame('zoom')" class="btn-3d text-left p-3.5 rounded-3xl bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 hover:border-indigo-400 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-400 flex items-center justify-center text-2xl flex-shrink-0">🛰️</div>
+            <div class="min-w-0">
+              <h3 data-i18n="modeZoom" class="font-display font-bold text-base">Zoom Satelital</h3>
+              <p data-i18n="modeZoomDesc" class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">Silueta ampliada al 400%. Aleja la cámara si necesitas pista.</p>
+            </div>
+          </button>
+
+          <button onclick="GameEngine.startGame('relief')" class="btn-3d text-left p-3.5 rounded-3xl bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 hover:border-teal-400 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-teal-500/20 border border-teal-400/40 text-teal-400 flex items-center justify-center text-2xl flex-shrink-0">🏔️</div>
+            <div class="min-w-0">
+              <h3 data-i18n="modeRelief" class="font-display font-bold text-base">Relieve, Ríos y Estrechos</h3>
+              <p data-i18n="modeReliefDesc" class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">Cordilleras, ríos legendarios, desiertos y mares del planeta.</p>
+            </div>
+          </button>
+
+          <button onclick="GameEngine.startGame('flags')" class="btn-3d text-left p-3.5 rounded-3xl bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 hover:border-sky-400 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/40 text-sky-400 flex items-center justify-center text-2xl flex-shrink-0">🚩</div>
+            <div class="min-w-0">
+              <h3 data-i18n="modeFlags" class="font-display font-bold text-base">Banderas y Capitales</h3>
+              <p data-i18n="modeFlagsDesc" class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">Duelo rápido de pabellones nacionales y sedes oficiales.</p>
+            </div>
+          </button>
+
+          <button onclick="GameEngine.startGame('anthems')" class="btn-3d text-left p-3.5 rounded-3xl bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 hover:border-pink-400 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-pink-500/20 border border-pink-400/40 text-pink-400 flex items-center justify-center text-2xl flex-shrink-0">🎵</div>
+            <div class="min-w-0">
+              <h3 data-i18n="modeAnthems" class="font-display font-bold text-base">Himnos Polifónicos</h3>
+              <p data-i18n="modeAnthemsDesc" class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">Escucha los acordes sintetizados y adivina la nación.</p>
+            </div>
+          </button>
+
+          <button onclick="GameEngine.startGame('trivia')" class="btn-3d text-left p-3.5 rounded-3xl bg-white dark:bg-panel border border-slate-200 dark:border-slate-800 hover:border-purple-400 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-purple-500/20 border border-purple-400/40 text-purple-400 flex items-center justify-center text-2xl flex-shrink-0">🔮</div>
+            <div class="min-w-0">
+              <h3 data-i18n="modeTrivia" class="font-display font-bold text-base">Adivina por el Dato</h3>
+              <p data-i18n="modeTriviaDesc" class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">Geo-Bit te lanza una curiosidad histórica y tú deduces el país.</p>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- ARENA DE PREGUNTA ACTIVA -->
+      <div id="game-arena" class="hidden space-y-4 animate-pop">
+        <div class="card-3d bg-white dark:bg-panel rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 space-y-4">
+
+          <!-- Cabecera de partida -->
+          <div class="flex items-center justify-between gap-1.5">
+            <button onclick="GameEngine.exitGame()" class="btn-3d px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 hover:text-rose-400">
+              ✕ <span data-i18n="exitBtn">Salir</span>
+            </button>
+            <div class="flex flex-wrap items-center justify-center gap-1">
+              <span id="arena-mode-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+                Radar
+              </span>
+              <span id="arena-lives-badge" class="hidden px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40">
+                ❤️❤️❤️
+              </span>
+              <span id="arena-combo-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                🎁 0/5
+              </span>
+            </div>
+            <div class="flex items-center gap-1 font-display font-bold text-base text-emerald-500 flex-shrink-0">
+              <span>⏱️</span>
+              <span id="arena-timer-text">20s</span>
+            </div>
+          </div>
+
+          <!-- Barra de tiempo -->
+          <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-950 rounded-full overflow-hidden p-0.5 shadow-inner">
+            <div id="arena-timer-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-100 ease-linear" style="width: 100%"></div>
+          </div>
+
+          <!-- Herramientas tácticas durante la pregunta (50/50, Escala España, Voz TTS) -->
+          <div id="arena-tools-bar" class="flex flex-wrap items-center justify-center gap-2">
+            <button id="btn-fifty-fifty" onclick="GameEngine.useFiftyFifty()" class="btn-3d px-3 py-1 rounded-xl text-[11px] font-extrabold bg-amber-500/15 text-amber-400 border border-amber-500/40">
+              🎯 50/50 (-3 🛂)
+            </button>
+            <button id="btn-scale-compare" onclick="GameEngine.toggleScaleOverlay()" class="hidden btn-3d px-3 py-1 rounded-xl text-[11px] font-extrabold bg-indigo-500/15 text-indigo-400 border border-indigo-500/40">
+              📐 <span data-i18n="scaleCompareBtn">Escala vs España</span>
+            </button>
+            <button onclick="AudioEngine.speakCurrentQuestion()" class="btn-3d px-3 py-1 rounded-xl text-[11px] font-extrabold bg-cyan-500/15 text-cyan-400 border border-cyan-500/40">
+              🗣️ <span data-i18n="speakBtn">Leer</span>
+            </button>
+          </div>
+
+          <!-- CONTENIDO VISUAL DE LA PREGUNTA -->
+          <div id="question-display" class="flex flex-col items-center justify-center text-center py-1 space-y-2.5 min-h-[155px]"></div>
+
+          <!-- ZONA INTERACTIVA DE RESPUESTA (4 OPCIONES O MINIJUEGO ORDENA EL MAPA) -->
+          <div id="options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3"></div>
+
+          <!-- TARJETA DE VALIDACIÓN + DATO CURIOSO + RADAR MEMORIA -->
+          <div id="feedback-drawer" class="hidden rounded-2xl p-4 border-2 transition-all space-y-3.5">
+            <div class="flex items-start gap-3">
+              <span id="feedback-icon" class="text-3xl flex-shrink-0">🎉</span>
+              <div class="space-y-1 flex-1 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <h4 id="feedback-title" class="font-display font-bold text-base sm:text-lg">¡Correcto!</h4>
+                  <div class="flex items-center gap-1">
+                    <span id="feedback-xp-earned" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500 text-slate-950">+120 XP</span>
+                    <span id="feedback-stamps-earned" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950">+3 🛂</span>
+                  </div>
+                </div>
+                <p id="feedback-sub" class="text-xs sm:text-sm opacity-90"></p>
+                <div class="flex items-center gap-2 pt-1">
+                  <span data-i18n="masteryLabel" class="text-[10px] font-bold opacity-75">Dominio:</span>
+                  <div class="flex-1 max-w-[120px] h-2 bg-black/25 rounded-full overflow-hidden">
+                    <div id="country-mastery-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 40%"></div>
+                  </div>
+                  <span id="country-mastery-label" class="text-[10px] font-extrabold text-amber-500">Explorador</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-slate-900/10 dark:bg-black/35 rounded-2xl p-3 border border-current/15">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span data-i18n="funFactHeader" class="text-[11px] font-bold uppercase tracking-wider text-amber-500">💡 Archivo Curioso de Geo-Bit</span>
+                <button onclick="AudioEngine.speakFeedbackFact()" class="text-[11px] font-bold text-cyan-400 hover:underline">🔊</button>
+              </div>
+              <p id="feedback-funfact" class="text-xs sm:text-sm leading-relaxed font-medium"></p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-1">
+              <div class="grid grid-cols-3 gap-1.5 w-full sm:w-auto">
+                <button onclick="GameEngine.rateFlashCard(1)" data-i18n="rateHard" class="btn-3d px-2 py-2 rounded-xl text-[11px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">🔥 Se escapa</button>
+                <button onclick="GameEngine.rateFlashCard(3)" data-i18n="rateGood" class="btn-3d px-2 py-2 rounded-xl text-[11px] font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">⚡ Repetir</button>
+                <button onclick="GameEngine.rateFlashCard(5)" data-i18n="rateEasy" class="btn-3d px-2 py-2 rounded-xl text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">👑 Lo clavo</button>
+              </div>
+              <button onclick="GameEngine.nextQuestion()" data-i18n="nextQuestionBtn" class="btn-3d-hero w-full sm:w-auto px-6 py-3 rounded-2xl font-display font-bold text-sm sm:text-base bg-gradient-to-b from-emerald-400 to-cyan-500 text-slate-950">
+                Siguiente Misión →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 2: CÓDICE MUNDIAL + COMPARADOR CARA A CARA                    -->
+    <!-- ===================================================================== -->
+    <section id="tab-codex" class="tab-section hidden space-y-4">
+      <div class="card-3d bg-white dark:bg-panel rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 data-i18n="codexTitle" class="font-display font-bold text-xl sm:text-2xl flex items-center gap-2">
+              📖 Códice Geográfico Mundial
+            </h2>
+            <p data-i18n="codexSub" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Consulta países, fronteras, relieve, himnos y compara dos naciones cara a cara.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 self-start">
+            <button onclick="UI.openCompareModal()" class="btn-3d px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-500/20 text-indigo-400 border border-indigo-500/40">
+              ⚖️ <span data-i18n="compareBtn">Comparar 2 Países</span>
+            </button>
+            <div class="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+              <span id="codex-count">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+            <input type="text" id="codex-search" oninput="UI.renderCodex()" data-i18n-placeholder="codexSearchPlaceholder" placeholder="Buscar país, capital, río o montaña..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:border-cyan-500 shadow-inner" />
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar" id="continent-filters">
+            <button onclick="UI.setCodexContinent('ALL')" data-cont="ALL" data-i18n="contAll" class="cont-pill btn-3d px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-cyan-500 text-slate-950">Todos</button>
+            <button onclick="UI.setCodexContinent('Europa')" data-cont="Europa" data-i18n="contEurope" class="cont-pill btn-3d px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-200 dark:bg-slate-800">Europa</button>
+            <button onclick="UI.setCodexContinent('América')" data-cont="América" data-i18n="contAmerica" class="cont-pill btn-3d px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-200 dark:bg-slate-800">América</button>
+            <button onclick="UI.setCodexContinent('Asia')" data-cont="Asia" data-i18n="contAsia" class="cont-pill btn-3d px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-200 dark:bg-slate-800">Asia</button>
+            <button onclick="UI.setCodexContinent('África')" data-cont="África" data-i18n="contAfrica" class="cont-pill btn-3d px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-200 dark:bg-slate-800">África</button>
+            <button onclick="UI.setCodexContinent('Oceanía')" data-cont="Oceanía" data-i18n="contOceania" class="cont-pill btn-3d px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-200 dark:bg-slate-800">Oceanía</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="codex-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 3: PASAPORTE (MAPA COLOREABLE, WISHLIST, FOTOS Y TIMELINE)    -->
+    <!-- ===================================================================== -->
+    <section id="tab-travel" class="tab-section hidden space-y-4">
+      <div class="card-3d bg-white dark:bg-panel rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 data-i18n="passportTitle" class="font-display font-bold text-xl sm:text-2xl flex items-center gap-2">
+              🛂 Pasaporte Visual y Diario de Viajes
+            </h2>
+            <p data-i18n="passportSub" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Ilumina países visitados (dorado) o deseados (azul neón), adjunta fotos y genera tu postal.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="bg-slate-200 dark:bg-slate-950 p-1 rounded-xl flex text-xs font-bold shadow-inner">
+              <button onclick="PassportManager.setScope('player')" id="btn-travel-player" data-i18n="scopePlayer" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950">Jugador</button>
+              <button onclick="PassportManager.setScope('family')" id="btn-travel-family" data-i18n="scopeFamily" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400">Familia</button>
+            </div>
+            <button onclick="PassportManager.exportPostcardPNG()" class="btn-3d px-3 py-2 rounded-xl text-xs font-extrabold bg-cyan-500/20 text-cyan-400 border border-cyan-500/40">
+              🖼️ <span data-i18n="postcardBtn">Postal PNG</span>
+            </button>
+            <button onclick="PassportManager.openAddTripModal()" class="btn-3d-gold px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950">
+              + <span data-i18n="addTripBtn">Añadir Viaje</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Estadísticas -->
+        <div class="grid grid-cols-4 gap-2">
+          <div class="bg-slate-100 dark:bg-slate-950/90 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-inner">
+            <div id="travel-stat-countries" class="font-display font-bold text-lg sm:text-2xl text-amber-400">0</div>
+            <div data-i18n="statVisited" class="text-[10px] font-semibold text-slate-500">Visitados</div>
+          </div>
+          <div class="bg-slate-100 dark:bg-slate-950/90 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-inner">
+            <div id="travel-stat-wishlist" class="font-display font-bold text-lg sm:text-2xl text-cyan-400">0</div>
+            <div data-i18n="statWishlist" class="text-[10px] font-semibold text-slate-500">Deseados</div>
+          </div>
+          <div class="bg-slate-100 dark:bg-slate-950/90 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-inner">
+            <div id="travel-stat-worldpct" class="font-display font-bold text-lg sm:text-2xl text-emerald-400">0%</div>
+            <div data-i18n="statWorldPct" class="text-[10px] font-semibold text-slate-500">Mundo</div>
+          </div>
+          <div class="bg-slate-100 dark:bg-slate-950/90 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 text-center shadow-inner">
+            <div id="travel-stat-continents" class="font-display font-bold text-lg sm:text-2xl text-purple-400">0 / 5</div>
+            <div data-i18n="statContinents" class="text-[10px] font-semibold text-slate-500">Continentes</div>
+          </div>
+        </div>
+
+        <!-- MAPA MUNDIAL COLOREABLE -->
+        <div class="relative rounded-2xl bg-slate-950 border-2 border-slate-800 overflow-hidden p-2 sm:p-4 shadow-inner">
+          <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400 mb-1 px-1 gap-2">
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> <span data-i18n="legendVisited">Visitado</span></span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span> <span data-i18n="legendWish">Deseado</span></span>
+            </div>
+            <span id="map-hover-label" class="text-amber-400 font-semibold truncate">Toca un marcador para ver recuerdos</span>
+          </div>
+          <svg id="world-travel-map" viewBox="0 0 1000 500" class="w-full h-auto max-h-[320px] select-none">
+            <defs>
+              <radialGradient id="oceanGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#0f172a"/>
+                <stop offset="100%" stop-color="#020617"/>
+              </radialGradient>
+            </defs>
+            <rect width="1000" height="500" fill="url(#oceanGlow)" rx="12"/>
+            <g stroke="#1e293b" stroke-width="1" stroke-dasharray="4 4">
+              <line x1="0" y1="250" x2="1000" y2="250"/>
+              <line x1="500" y1="0" x2="500" y2="500"/>
+              <line x1="250" y1="0" x2="250" y2="500"/>
+              <line x1="750" y1="0" x2="750" y2="500"/>
+            </g>
+            <g id="map-continents" fill="#1e293b" stroke="#334155" stroke-width="1.5">
+              <path d="M85,65 L235,55 L295,95 L265,165 L220,215 L245,255 L225,270 L185,220 L145,180 L95,120 Z"/>
+              <path d="M305,35 L375,30 L365,85 L315,90 Z"/>
+              <path d="M245,275 L315,295 L350,355 L315,435 L275,470 L255,415 L235,335 Z"/>
+              <path d="M445,85 L545,70 L575,115 L555,165 L485,175 L445,155 L435,120 Z"/>
+              <path d="M445,185 L535,185 L580,245 L560,345 L515,405 L480,355 L465,275 L430,240 Z"/>
+              <path d="M565,75 L785,65 L865,115 L845,195 L775,245 L695,255 L635,225 L580,185 Z"/>
+              <path d="M765,315 L855,310 L875,375 L825,405 L765,380 Z"/>
+              <path d="M895,395 L925,385 L920,420 L890,420 Z"/>
+            </g>
+            <g id="map-pins-layer"></g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- SELECTOR VISTA SELLOS VS LÍNEA TEMPORAL CRONOLÓGICA -->
+      <div class="flex items-center justify-between gap-2">
+        <h3 data-i18n="stampsSectionTitle" class="font-display font-bold text-lg flex items-center gap-2">
+          🎟️ Diario y Sellos de Pasaporte
+        </h3>
+        <div class="bg-slate-200 dark:bg-slate-900 p-1 rounded-xl flex text-xs font-bold shadow-inner">
+          <button onclick="PassportManager.setViewMode('cards')" id="btn-view-cards" data-i18n="viewCards" class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950">Sellos</button>
+          <button onclick="PassportManager.setViewMode('timeline')" id="btn-view-timeline" data-i18n="viewTimeline" class="px-3 py-1 rounded-lg text-slate-500">Línea Temporal</button>
+        </div>
+      </div>
+
+      <div id="passport-stamps-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 4: RANKING FAMILIAR, RÉCORDS Y VITRINA DE TROFEOS             -->
+    <!-- ===================================================================== -->
+    <section id="tab-ranking" class="tab-section hidden space-y-4">
+      <div class="card-3d bg-white dark:bg-panel rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 data-i18n="rankingTitle" class="font-display font-bold text-xl sm:text-2xl flex items-center gap-2">
+              🏆 Salón de la Fama Familiar
+            </h2>
+            <p data-i18n="rankingSub" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Puntuación equilibrada por edad para que toda la familia compita en igualdad.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="UI.openDuelModal()" class="btn-3d-crimson px-3 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-b from-rose-500 to-rose-600 text-white">
+              ⚔️ <span data-i18n="challengeBtn">Retar</span>
+            </button>
+            <button onclick="TeamManager.openTeamModal()" class="btn-3d px-3 py-2 rounded-xl text-xs font-extrabold bg-indigo-500 text-white">
+              🛡️ <span data-i18n="newTeamBtn">Crear Equipo</span>
+            </button>
+            <button onclick="UI.openProfileModal()" class="btn-3d px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950">
+              + <span data-i18n="addPlayerBtn">Jugador</span>
+            </button>
+            <button onclick="SyncManager.openSyncModal()" class="btn-3d px-3 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+              📱 <span data-i18n="syncQrBtn">Sincronizar QR</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- SELECTOR DE SUB-PESTAÑAS: RANKING INDIVIDUAL VS CLASIFICACIÓN DE EQUIPOS -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-200/80 dark:bg-slate-950 p-1.5 rounded-2xl border border-slate-300/70 dark:border-slate-800">
+          <button onclick="TeamManager.setRankingSubtab('individual')" id="subtab-rank-ind" class="btn-3d py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-400 text-slate-950">
+            👤 <span data-i18n="subtabIndividual">Ranking Individual</span>
+          </button>
+          <button onclick="TeamManager.setRankingSubtab('teams')" id="subtab-rank-teams" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-500 dark:text-slate-400">
+            🛡️ <span data-i18n="subtabTeams">Clasificación de Equipos</span>
+          </button>
+        </div>
+
+        <!-- VISTA INDIVIDUAL -->
+        <div id="ranking-individual-view" class="space-y-2.5">
+          <div id="leaderboard-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- VISTA EQUIPOS / GUERRA DE ESCUADRONES -->
+        <div id="ranking-teams-view" class="hidden space-y-4">
+          <!-- GUERRA ACTIVA ENTRE EQUIPOS -->
+          <div id="active-team-war-box" class="hidden rounded-3xl p-4 bg-gradient-to-br from-indigo-950 via-slate-900 to-rose-950 border-2 border-amber-400/60 shadow-[0_6px_0_#020617] space-y-3"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 data-i18n="squadsBoardTitle" class="font-display font-bold text-base sm:text-lg text-indigo-400">🛡️ Escuadrones Familiares</h3>
+            <div class="flex gap-2">
+              <button onclick="TeamManager.openTeamChallengeModal()" class="btn-3d-crimson px-3 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-b from-rose-500 to-rose-600 text-white">
+                ⚔️ <span data-i18n="teamChallengeBtn">Reto entre Equipos</span>
+              </button>
+              <button onclick="TeamManager.openTeamModal()" class="btn-3d px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-500 text-white">
+                + <span data-i18n="createSquadShort">Nuevo Equipo</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="teams-leaderboard-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- VITRINA DE TROFEOS Y LOGROS -->
+      <div class="card-3d bg-white dark:bg-panel rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 space-y-3.5">
+        <h3 class="font-display font-bold text-lg sm:text-xl flex items-center gap-2">
+          <span>🎖️</span> <span data-i18n="trophiesTitle">Vitrina de Trofeos</span> (<span id="achievements-unlocked-count">0</span>/8)
+        </h3>
+        <div id="achievements-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BARRA DE NAVEGACIÓN INFERIOR FIJA EN MÓVIL -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-panel/95 backdrop-blur-xl border-t-2 border-slate-200 dark:border-slate-800 px-1.5 pt-1.5 pb-safe grid grid-cols-5 gap-1 shadow-[0_-8px_24px_rgba(0,0,0,0.45)]">
+    <button onclick="UI.switchTab('play')" data-nav="play" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-[10px] font-extrabold">
+      <span class="text-lg leading-none mb-0.5">🎮</span>
+      <span data-i18n="navPlay">Jugar</span>
+    </button>
+    <button onclick="UI.openHangarModal()" data-nav="hangar" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-[10px] font-extrabold text-amber-500">
+      <span class="text-lg leading-none mb-0.5">🎭</span>
+      <span data-i18n="navHangar">Hangar</span>
+    </button>
+    <button onclick="UI.switchTab('codex')" data-nav="codex" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-[10px] font-extrabold">
+      <span class="text-lg leading-none mb-0.5">📖</span>
+      <span data-i18n="navCodex">Códice</span>
+    </button>
+    <button onclick="UI.switchTab('travel')" data-nav="travel" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-[10px] font-extrabold">
+      <span class="text-lg leading-none mb-0.5">🛂</span>
+      <span data-i18n="navPassport">Viajes</span>
+    </button>
+    <button onclick="UI.switchTab('ranking')" data-nav="ranking" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-[10px] font-extrabold">
+      <span class="text-lg leading-none mb-0.5">🏆</span>
+      <span data-i18n="navRanking">Ranking</span>
+    </button>
+  </nav>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL AJUSTES (195 PAÍSES ONU, IDIOMA, AUDIO, DIFICULTAD, PWA)          -->
+  <!-- ======================================================================= -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="card-3d bg-white dark:bg-panel w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-pop max-h-[90vh] flex flex-col">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 data-i18n="settingsTitle" class="font-display font-bold text-lg sm:text-xl flex items-center gap-2">
+          ⚙️ Ajustes de TerraQuest
+        </h3>
+        <button onclick="UI.closeModal('modal-settings')" class="btn-3d w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <!-- 1. SELECTOR DE POOL DE PAÍSES (DESTACADOS VS 195 PAÍSES ONU) -->
+        <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="font-display font-bold text-sm text-cyan-400 flex items-center gap-1.5">
+            <span>🌍</span> <span data-i18n="settingsPoolTitle">Catálogo de Países del Mundo</span>
+          </div>
+          <p data-i18n="settingsPoolDesc" class="text-xs text-slate-500 dark:text-slate-400">
+            Elige entre los países más emblemáticos o activa los 195 estados miembros de la ONU.
+          </p>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="AppConfig.setCountryPool('featured')" id="btn-pool-featured" class="btn-3d p-2.5 rounded-xl font-extrabold text-xs border">
+              ⭐ <span data-i18n="poolFeatured">Destacados (~65)</span>
+            </button>
+            <button onclick="AppConfig.setCountryPool('all195')" id="btn-pool-all195" class="btn-3d p-2.5 rounded-xl font-extrabold text-xs border">
+              🌐 <span data-i18n="poolAll195">Mundo Completo (195)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. SELECTOR DE IDIOMA ES / EN -->
+        <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div>
+            <div data-i18n="settingsLangTitle" class="font-bold">🌐 Idioma / Language</div>
+            <div data-i18n="settingsLangDesc" class="text-xs text-slate-500">Traduce interfaz, países, himnos y curiosidades.</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="I18N.setLanguage('es')" id="btn-set-lang-es" class="btn-3d px-3 py-1.5 rounded-xl text-xs font-extrabold">🇪🇸 ES</button>
+            <button onclick="I18N.setLanguage('en')" id="btn-set-lang-en" class="btn-3d px-3 py-1.5 rounded-xl text-xs font-extrabold">🇬🇧 EN</button>
+          </div>
+        </div>
+
+        <!-- 3. AUDIO, VOZ TTS, VIBRACIÓN Y TEMA -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="AudioEngine.toggleMute()" id="settings-mute-btn" class="btn-3d p-3 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-xs flex items-center justify-center gap-2">
+            🔊 <span data-i18n="soundLabel">Sonido: ON</span>
+          </button>
+          <button onclick="UI.toggleTheme()" id="settings-theme-btn" class="btn-3d p-3 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-xs flex items-center justify-center gap-2">
+            🌙 <span data-i18n="themeLabel">Tema Oscuro</span>
+          </button>
+        </div>
+
+        <!-- 4. CONTROL PARENTAL / AJUSTE DE TIEMPO Y MULTIPLICADOR DEL JUGADOR ACTIVO -->
+        <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+          <div class="font-bold text-amber-400">⚖️ <span data-i18n="parentalTitle">Ajuste de Dificultad (Jugador Activo)</span></div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label data-i18n="customTimeLabel" class="block text-[11px] font-semibold mb-1">Segundos por pregunta</label>
+              <input type="number" id="setting-player-time" min="8" max="60" onchange="AppConfig.saveCustomPlayerRules()" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold" />
+            </div>
+            <div>
+              <label data-i18n="customMultLabel" class="block text-[11px] font-semibold mb-1">Multiplicador XP (ej. 1.2)</label>
+              <input type="number" id="setting-player-mult" step="0.05" min="0.5" max="3.0" onchange="AppConfig.saveCustomPlayerRules()" class="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. DESCARGA JSON Y ESTADO PWA OFFLINE -->
+        <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
+          <div class="font-bold text-emerald-400">✈️ <span data-i18n="pwaTitle">Modo Offline (PWA) y Respaldo</span></div>
+          <p id="pwa-status-text" data-i18n="pwaDesc" class="text-xs text-slate-500 dark:text-slate-300">
+            Listo para funcionar sin cobertura en vuelos y trenes tras abrirlo desde GitHub Pages.
+          </p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="SyncManager.downloadBackupJSON()" class="btn-3d px-3 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950">
+              📥 <span data-i18n="downloadJsonBtn">Descargar .JSON</span>
+            </button>
+            <button onclick="SyncManager.openSyncModal(); UI.closeModal('modal-settings')" class="btn-3d px-3 py-2 rounded-xl text-xs font-extrabold bg-cyan-500 text-slate-950">
+              📱 <span data-i18n="syncQrBtn">Sincronizar QR</span>
+            </button>
+            <button onclick="AppConfig.promptResetSeason()" class="btn-3d px-3 py-2 rounded-xl text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+              🔄 <span data-i18n="resetSeasonBtn">Reiniciar Temporada</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIRMACIÓN ESTILO PLASTILINA (SIN ALERT/CONFIRM NATIVOS) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-3d bg-white dark:bg-panel w-full max-w-sm rounded-3xl border-2 border-amber-400/70 p-5 text-center space-y-4 animate-pop">
+      <div id="confirm-modal-icon" class="text-5xl">🧸</div>
+      <h3 id="confirm-modal-title" class="font-display font-extrabold text-lg sm:text-xl">¿Confirmar acción?</h3>
+      <p id="confirm-modal-desc" class="text-xs sm:text-sm text-slate-500 dark:text-slate-300 leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button onclick="UI.closeModal('modal-confirm')" data-i18n="cancelBtn" class="btn-3d py-2.5 rounded-2xl text-xs font-extrabold bg-slate-200 dark:bg-slate-800">Cancelar</button>
+        <button id="confirm-modal-accept" class="btn-3d-crimson py-2.5 rounded-2xl text-xs font-extrabold bg-gradient-to-b from-rose-500 to-rose-600 text-white">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL PERFILES FAMILIARES + MODO INVITADO RÁPIDO                        -->
+  <!-- ======================================================================= -->
+  <div id="modal-profiles" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="card-3d bg-white dark:bg-panel w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-pop max-h-[90vh] flex flex-col">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 data-i18n="profilesTitle" class="font-display font-bold text-lg sm:text-xl flex items-center gap-2">
+          👨‍👩‍👧‍👦 Exploradores de la Familia
+        </h3>
+        <button onclick="UI.closeModal('modal-profiles')" class="btn-3d w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+        <button onclick="AppConfig.startGuestMode()" class="btn-3d w-full py-2.5 px-4 rounded-2xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-extrabold text-xs flex items-center justify-center gap-2">
+          ⚡ <span data-i18n="guestModeBtn">Modo Invitado Rápido (Para visitas, sin guardar)</span>
+        </button>
+
+        <div id="profiles-list" class="space-y-2"></div>
+
+        <form onsubmit="AppConfig.savePlayerForm(event)" class="bg-slate-100 dark:bg-slate-950/90 p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3 shadow-inner">
+          <h4 id="profile-form-title" data-i18n="newExplorerTitle" class="text-xs font-extrabold uppercase tracking-wider text-cyan-400">⚡ Alta Exprés de Explorador</h4>
+          <input type="hidden" id="edit-player-id" value="">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="sm:col-span-2">
+              <label data-i18n="nameLabel" class="block text-[11px] font-semibold mb-1">Nombre / Apodo</label>
+              <input type="text" id="input-player-name" required maxlength="20" placeholder="Ej. Lucas" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+            </div>
+            <div>
+              <label data-i18n="ageLabel" class="block text-[11px] font-semibold mb-1">Edad (años)</label>
+              <input type="number" id="input-player-age" oninput="UI.updateAgePreview()" required min="4" max="110" value="12" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+            </div>
+          </div>
+          <div id="age-preview-badge" class="text-[11px] font-bold px-3 py-2 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30"></div>
+
+          <!-- ESTUDIO DE AVATAR VISUAL (VECTORIAL + ALEATORIO + FOTO) -->
+          <div class="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span data-i18n="avatarStudioTitle" class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">🎨 Estudio de Avatar</span>
+              <div class="flex gap-1.5">
+                <button type="button" onclick="AvatarStudio.randomize()" class="btn-3d px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-amber-400 text-slate-950">
+                  🎲 <span data-i18n="randomAvatarBtn">Aleatorio</span>
+                </button>
+                <label class="btn-3d cursor-pointer px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-cyan-500 text-slate-950">
+                  📷 <span data-i18n="uploadAvatarBtn">Foto</span>
+                  <input type="file" id="avatar-photo-upload" accept="image/*" onchange="AvatarStudio.handlePhotoUpload(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div id="avatar-studio-preview" class="w-20 h-20 rounded-2xl overflow-hidden border-2 border-cyan-400 shadow-[0_4px_0_#020617] flex-shrink-0 bg-slate-950"></div>
+              <div class="flex-1 grid grid-cols-2 gap-1.5 text-[11px]">
+                <button type="button" onclick="AvatarStudio.cyclePart('base')" class="btn-3d px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-left truncate">
+                  🧑 <span data-i18n="partBase">Personaje</span>
+                </button>
+                <button type="button" onclick="AvatarStudio.cyclePart('hat')" class="btn-3d px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-left truncate">
+                  🎩 <span data-i18n="partHat">Casco/Pelo</span>
+                </button>
+                <button type="button" onclick="AvatarStudio.cyclePart('glasses')" class="btn-3d px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-left truncate">
+                  🕶️ <span data-i18n="partGlasses">Gafas/Visor</span>
+                </button>
+                <button type="button" onclick="AvatarStudio.cyclePart('bg')" class="btn-3d px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-left truncate">
+                  🌈 <span data-i18n="partBg">Fondo Neón</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="UI.resetPlayerForm()" id="btn-cancel-edit" data-i18n="cancelBtn" class="hidden btn-3d px-3 py-2 rounded-xl text-xs font-bold bg-slate-300 dark:bg-slate-700">Cancelar</button>
+            <button type="submit" data-i18n="saveAndPlayBtn" class="btn-3d-hero px-5 py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-b from-emerald-400 to-cyan-500 text-slate-950">Guardar y Jugar 🚀</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL CREAR / EDITAR EQUIPO (ESCUADRÓN)                                 -->
+  <!-- ======================================================================= -->
+  <div id="modal-team-form" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="card-3d bg-white dark:bg-panel w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-pop max-h-[90vh] flex flex-col">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="team-modal-title" data-i18n="teamFormTitle" class="font-display font-bold text-lg flex items-center gap-2">
+          🛡️ Configurar Escuadrón
+        </h3>
+        <button onclick="UI.closeModal('modal-team-form')" class="btn-3d w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 font-bold">✕</button>
+      </div>
+      <form onsubmit="TeamManager.saveTeamForm(event)" class="p-4 sm:p-5 overflow-y-auto space-y-3.5">
+        <input type="hidden" id="edit-team-id" value="">
+        <div>
+          <label data-i18n="teamNameLabel" class="block text-xs font-bold mb-1">Nombre del Equipo</label>
+          <input type="text" id="input-team-name" required maxlength="24" placeholder="Ej. Los Viajeros / Padres vs Hijos" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-bold" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label data-i18n="teamEmblemLabel" class="block text-xs font-bold mb-1">Emblema</label>
+            <div id="team-emblem-picker" class="flex flex-wrap gap-1"></div>
+          </div>
+          <div>
+            <label data-i18n="teamColorLabel" class="block text-xs font-bold mb-1">Color de Escuadrón</label>
+            <div id="team-color-picker" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+        <div>
+          <label data-i18n="teamMembersLabel" class="block text-xs font-bold mb-1.5">Miembros del Equipo (mín. 1)</label>
+          <div id="team-members-checkboxes" class="space-y-1.5 max-h-40 overflow-y-auto pr-1"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="UI.closeModal('modal-team-form')" data-i18n="cancelBtn" class="btn-3d px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800">Cancelar</button>
+          <button type="submit" data-i18n="saveTeamBtn" class="btn-3d-hero px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-400 text-slate-950">Guardar Equipo 🛡️</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL RETO ENTRE EQUIPOS (GUERRA DE ESCUADRONES)                        -->
+  <!-- ======================================================================= -->
+  <div id="modal-team-challenge" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="card-3d bg-white dark:bg-panel w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-pop">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 data-i18n="teamWarModalTitle" class="font-display font-bold text-lg flex items-center gap-2">
+          ⚔️ Guerra de Escuadrones
+        </h3>
+        <button onclick="UI.closeModal('modal-team-challenge')" class="btn-3d w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 font-bold">✕</button>
+      </div>
+      <form onsubmit="TeamManager.startTeamWar(event)" class="p-4 sm:p-5 space-y-3.5">
+        <p data-i18n="teamWarModalDesc" class="text-xs text-slate-400 leading-relaxed">
+          Cada miembro suma puntos al marcador de su escuadrón al jugar. ¡El primer equipo en alcanzar la meta gana el bote de Astro-Sellos!
+        </p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label data-i18n="teamChallengerLabel" class="block text-xs font-bold mb-1">Equipo Retador</label>
+            <select id="war-team-a" required class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-700 text-xs font-bold"></select>
+          </div>
+          <div>
+            <label data-i18n="teamDefenderLabel" class="block text-xs font-bold mb-1">Equipo Rival</label>
+            <select id="war-team-b" required class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-700 text-xs font-bold"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label data-i18n="warTargetLabel" class="block text-xs font-bold mb-1">Meta de Puntos</label>
+            <select id="war-target-xp" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-700 text-xs font-bold">
+              <option value="600">600 XP (Rápida)</option>
+              <option value="1200" selected>1.200 XP (Estándar)</option>
+              <option value="2500">2.500 XP (Épica)</option>
+            </select>
+          </div>
+          <div>
+            <label data-i18n="warPrizeLabel" class="block text-xs font-bold mb-1">Premio por Miembro</label>
+            <select id="war-prize-stamps" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-700 text-xs font-bold">
+              <option value="20">+20 🛂 c/u</option>
+              <option value="40" selected>+40 🛂 c/u</option>
+              <option value="75">+75 🛂 c/u</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="UI.closeModal('modal-team-challenge')" data-i18n="cancelBtn" class="btn-3d px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800">Cancelar</button>
+          <button type="submit" data-i18n="launchWarBtn" class="btn-3d-crimson px-5 py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-b from-rose-500 to-rose-600 text-white">🔥 ¡Iniciar Guerra!</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL SINCRONIZACIÓN QR + FUSIÓN INTELIGENTE                            -->
+  <!-- ======================================================================= -->
+  <div id="modal-sync" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="card-3d bg-white dark:bg-panel w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-pop max-h-[90vh] flex flex-col">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 data-i18n="syncModalTitle" class="font-display font-bold text-lg flex items-center gap-2">
+          📱 Sincronizar Móvil ↔ Tablet (QR y Fusión)
+        </h3>
+        <button onclick="UI.closeModal('modal-sync')" class="btn-3d w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <div class="flex flex-col items-center justify-center p-3 rounded-2xl bg-white text-slate-950 border-2 border-cyan-400">
+          <div id="qr-code-container" class="p-1"></div>
+          <p data-i18n="qrHint" class="text-[11px] font-bold text-slate-600 mt-1.5 text-center">Escanea este QR con la cámara del otro dispositivo para abrir y fusionar la partida.</p>
+          <p data-i18n="qrPhotoNotice" class="text-[10px] font-semibold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-xl mt-1.5 text-center">ℹ️ Para que el QR sea rápido y legible, excluye las fotos del diario (usa Descargar .JSON en Ajustes para respaldar fotos).</p>
+        </div>
+
+        <div class="space-y-2">
+          <label data-i18n="syncCodeLabel" class="block text-xs font-bold">Código Completo (con fotos y pasaporte)</label>
+          <textarea id="sync-code-box" rows="2" readonly class="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 font-mono text-[10px]"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="SyncManager.copySyncCode()" data-i18n="copyBtn" class="btn-3d px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">📋 Copiar</button>
+            <button onclick="SyncManager.mergeSyncCode()" data-i18n="mergeBtn" class="btn-3d px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950">🔀 Fusionar Partida</button>
+          </div>
+          <p id="sync-status-msg" class="text-xs font-semibold text-emerald-500 hidden"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL DUELO FAMILIAR + ENLACE MÁGICO (?duel=...)                        -->
+  <!-- ======================================================================= -->
+  <div id="modal-duel" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="card-3d bg-white dark:bg-panel w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-pop">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 data-i18n="duelModalTitle" class="font-display font-bold text-base sm:text-lg flex items-center gap-2">
+          ⚔️ Lanzar Guante (7 Retos)
+        </h3>
+        <button onclick="UI.closeModal('modal-duel')" class="btn-3d w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <form onsubmit="GameEngine.launchNewDuel(event)" class="p-4 sm:p-5 space-y-4">
+        <p data-i18n="duelModalDesc" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Jugarás 7 preguntas y podrás enviar un enlace mágico por WhatsApp o retar directamente en este dispositivo.
+        </p>
+        <div>
+          <label data-i18n="duelOpponentLabel" class="block text-xs font-bold mb-1.5">¿A quién quieres retar?</label>
+          <select id="duel-opponent-select" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-semibold"></select>
+        </div>
+        <div>
+          <label data-i18n="duelWagerLabel" class="block text-xs font-bold mb-1.5">Apuesta de Astro-Sellos</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="duel-wager" value="10" checked class="peer hidden">
+              <div class="btn-3d p-2.5 rounded-xl text-center text-xs font-extrabold border border-slate-300 dark:border-slate-700 peer-checked:bg-amber-500 peer-checked:text-slate-950">🛂 10</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="duel-wager" value="25" class="peer hidden">
+              <div class="btn-3d p-2.5 rounded-xl text-center text-xs font-extrabold border border-slate-300 dark:border-slate-700 peer-checked:bg-amber-500 peer-checked:text-slate-950">🛂 25</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="duel-wager" value="50" class="peer hidden">
+              <div class="btn-3d p-2.5 rounded-xl text-center text-xs font-extrabold border border-slate-300 dark:border-slate-700 peer-checked:bg-amber-500 peer-checked:text-slate-950">🛂 50</div>
+            </label>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="UI.closeModal('modal-duel')" data-i18n="cancelBtn" class="btn-3d px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800">Cancelar</button>
+          <button type="submit" data-i18n="startDuelBtn" class="btn-3d-crimson px-5 py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-b from-rose-500 to-rose-600 text-white">⚔️ ¡Empezar Duelo!</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL COFRE MISTERIOSO / RESULTADO DE DUELO / GAME OVER SUPERVIVENCIA -->
+  <div id="modal-reward" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div id="reward-modal-box" class="card-3d bg-white dark:bg-panel w-full max-w-sm rounded-3xl border-2 border-amber-400/70 p-6 text-center space-y-4 animate-pop"></div>
+  </div>
+
+  <!-- MODAL ENTRADA DE DUELO EXTERNO (?duel=...) -->
+  <div id="modal-incoming-duel" class="hidden fixed inset-0 z-[55] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div id="incoming-duel-box" class="card-3d bg-white dark:bg-panel w-full max-w-md rounded-3xl border-2 border-rose-500/80 p-5 text-center space-y-4 animate-pop"></div>
+  </div>
+
+  <script>
+// ... existing code ... -->
+        this.canvas = document.getElementById('globe3d-canvas');
+        if (!this.canvas) return;
+        this.ctx = this.canvas.getContext('2d');
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 180));
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.resize(); });
+        if (typeof ResizeObserver !== 'undefined' && this.canvas.parentElement) {
+          new ResizeObserver(() => this.resize()).observe(this.canvas.parentElement);
+        }
+
+        const startDrag = (x, y) => { this.dragging = true; this.lastX = x; this.lastY = y; this.targetLon = null; };
+// ... existing code ... -->
+      resize() {
+        if (!this.canvas || !this.canvas.parentElement) return;
+        const rect = this.canvas.parentElement.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const size = Math.max(140, Math.floor(Math.min(rect.width, rect.height)));
+        this.canvas.width = size * 2;
+        this.canvas.height = size * 2;
+      },
+// ... existing code ... -->
+      getDueCount(playerId) {
+        const pool = CountryDB.getActivePool();
+        const map = this.getAnkiMap(playerId);
+        const now = Date.now();
+        return pool.filter(c => !map[`${c.id}_flags`] || map[`${c.id}_flags`].nextReview <= now).length;
+      },
+      getRescueCount(playerId) {
+        const pool = CountryDB.getActivePool();
+        const map = this.getAnkiMap(playerId);
+        return pool.filter(c => Object.keys(map).some(k => k.startsWith(`${c.id}_`) && map[k].box === 0)).length;
+      },
+      startGame(mode, forcedCountryId = null, duelSession = null) {
+        this.clearTimer();
+        AudioEngine.sfx.click();
+        AudioEngine.init();
+        const player = AppConfig.getActivePlayer();
+        let effectiveMode = mode;
+        if (effectiveMode === 'rescue' && !forcedCountryId && this.getRescueCount(player.id) === 0) {
+          effectiveMode = 'mixed';
+        }
+        this.current.mode = effectiveMode;
+        this.current.duelSession = duelSession;
+        this.current.lives = 3;
+        this.current.focusCountryId = forcedCountryId || null;
+
+        document.getElementById('game-lobby').classList.add('hidden');
+        document.getElementById('game-arena').classList.remove('hidden');
+
+        const livesBadge = document.getElementById('arena-lives-badge');
+        if (effectiveMode === 'survival') {
+          livesBadge.classList.remove('hidden');
+          livesBadge.textContent = '❤️❤️❤️';
+        } else {
+          livesBadge.classList.add('hidden');
+        }
+
+        this.nextQuestion(forcedCountryId);
+      },
+// ... existing code ... -->
+        if (!target && this.current.mode === 'rescue') {
+          const map = this.getAnkiMap(player.id);
+          const weak = eligiblePool.filter(c => Object.keys(map).some(k => k.startsWith(`${c.id}_`) && map[k].box === 0));
+          if (weak.length === 0) {
+            this.current.mode = 'mixed';
+            document.getElementById('arena-mode-badge').textContent = I18N.t('modeMixed');
+            target = eligiblePool[Math.floor(Math.random() * eligiblePool.length)];
+          } else {
+            target = weak[Math.floor(Math.random() * weak.length)];
+          }
+        }
+        if (!target) {
+          target = eligiblePool[Math.floor(Math.random() * eligiblePool.length)];
+        }
+// ... existing code ... -->
+      launchNewDuel(e) {
+        e.preventDefault();
+        const challenger = AppConfig.getActivePlayer();
+        const opponentId = document.getElementById('duel-opponent-select').value;
+        if (!opponentId || opponentId === challenger.id) {
+          AudioEngine.sfx.wrong();
+          return;
+        }
+        const wagerInput = document.querySelector('input[name="duel-wager"]:checked');
+        const wager = parseInt(wagerInput ? wagerInput.value : '10', 10) || 10;
+        UI.closeModal('modal-duel');
+
+        const pool = CountryDB.getActivePool(challenger);
+        const targets = [...pool].sort(() => Math.random() - 0.5).slice(0, 7);
+        const types = ['flags', 'capitals', 'silhouettes', 'relief', 'trivia', 'flags', 'capitals'];
+        const questions = targets.map((t, i) => {
+          const dist = pool.filter(c => c.id !== t.id).sort(() => Math.random() - 0.5).slice(0, 3);
+          return { type: types[i], targetId: t.id, choiceIds: [t, ...dist].sort(() => Math.random() - 0.5).map(c => c.id) };
+        });
+
+        UI.switchTab('play');
+        this.startGame('duel', null, { mode: 'create', duelId: 'd_' + Date.now(), challengerId: challenger.id, opponentId, wager, questions, index: 0, score: 0, correct: 0 });
+      },
+      acceptPendingDuel(duelId = null) {
+        const p = AppConfig.getActivePlayer();
+        const pending = (appState.duels || []).find(d =>
+          (duelId ? d.id === duelId : d.opponentId === p.id) &&
+          d.status === 'pending' &&
+          d.challengerId !== p.id
+        );
+        if (!pending) return;
+        pending.opponentId = p.id;
+        UI.switchTab('play');
+        this.startGame('duel', null, { mode: 'respond', duelId: pending.id, challengerId: pending.challengerId, opponentId: p.id, wager: pending.wager, questions: pending.questions, index: 0, score: 0, correct: 0 });
+      },
+// ... existing code ... -->
+        // Fusión inteligente: unifica por ID o por nombre normalizado y conserva máximos sin duplicar
+        const normalizeName = (str) => String(str || '').trim().toLowerCase();
+        const idRemap = {};
+
+        imported.players.forEach(impP => {
+          const normImpName = normalizeName(impP.name);
+          const existing = appState.players.find(p => p.id === impP.id || (normImpName && normalizeName(p.name) === normImpName));
+          if (existing) {
+            idRemap[impP.id] = existing.id;
+            existing.xp = Math.max(existing.xp || 0, impP.xp || 0);
+            existing.stamps = Math.max(existing.stamps || 0, impP.stamps || 0);
+            existing.dailyStreak = Math.max(existing.dailyStreak || 1, impP.dailyStreak || 1);
+            existing.bestStreak = Math.max(existing.bestStreak || 0, impP.bestStreak || 0);
+            existing.unlockedHats = Array.from(new Set([...(existing.unlockedHats || ['none']), ...(impP.unlockedHats || [])]));
+            existing.unlockedVisors = Array.from(new Set([...(existing.unlockedVisors || ['cyan']), ...(impP.unlockedVisors || [])]));
+            existing.unlockedChassis = Array.from(new Set([...(existing.unlockedChassis || ['void']), ...(impP.unlockedChassis || [])]));
+            if (impP.avatarConfig && !existing.avatarConfig) existing.avatarConfig = impP.avatarConfig;
+          } else {
+            const cleanNew = { ...impP, name: String(impP.name || 'Explorer').trim() };
+            appState.players.push(cleanNew);
+            idRemap[impP.id] = cleanNew.id;
+          }
+        });
+        if (Array.isArray(imported.teams)) {
+          appState.teams = appState.teams || [];
+          const existingTeamIds = new Set(appState.teams.map(t => t.id));
+          imported.teams.forEach(t => {
+            if (!existingTeamIds.has(t.id)) {
+              const mappedMembers = Array.from(new Set((t.memberIds || []).map(mid => idRemap[mid] || mid)));
+              appState.teams.push({ ...t, memberIds: mappedMembers });
+            }
+          });
+        }
+        if (imported.activeTeamWar && !appState.activeTeamWar) {
+          appState.activeTeamWar = imported.activeTeamWar;
+        }
+        if (Array.isArray(imported.trips)) {
+          const existingTripIds = new Set(appState.trips.map(t => t.id));
+          imported.trips.forEach(t => {
+            const mappedPid = idRemap[t.playerId] || t.playerId;
+            const dupCountry = appState.trips.some(ex => ex.playerId === mappedPid && ex.countryId === t.countryId && ex.date === t.date && ex.place === t.place);
+            if (!existingTripIds.has(t.id) && !dupCountry) {
+              appState.trips.push({ ...t, playerId: mappedPid });
+            }
+          });
+        }
+        AppConfig.saveState();
+        UI.refreshAll();
+        return true;
+      },
+// ... existing code ... -->
+        if (params.has('duel')) {
+          try {
+            const duel = this.decodeUTF8Base64(params.get('duel'));
+            if (duel && Array.isArray(duel.questions)) {
+              duel.questions = duel.questions.filter(q => CountryDB.byId(q.targetId));
+              const norm = (s) => String(s || '').trim().toLowerCase();
+              const matchedOpp = appState.players.find(p =>
+                p.id === duel.opponentId || (duel.opponentName && norm(p.name) === norm(duel.opponentName))
+              );
+              if (matchedOpp && matchedOpp.id !== duel.challengerId) {
+                duel.opponentId = matchedOpp.id;
+                appState.activePlayerId = matchedOpp.id;
+              }
+              appState.duels = appState.duels || [];
+              if (!appState.duels.some(d => d.id === duel.id)) {
+                appState.duels.push(duel);
+                AppConfig.saveState();
+              }
+              history.replaceState({}, '', location.pathname);
+              setTimeout(() => UI.openIncomingDuelModal(duel.id), 150);
+            } else {
+              history.replaceState({}, '', location.pathname);
+            }
+          } catch (e) {
+            history.replaceState({}, '', location.pathname);
+          }
+        }
+      },
+      registerOfflinePWA() {
+        try {
+          const baseHref = new URL('./', location.href).href;
+          const manifest = {
+            name: 'TerraQuest 3D Atlas',
+            short_name: 'TerraQuest',
+            start_url: baseHref,
+            scope: baseHref,
+            display: 'standalone',
+            background_color: '#070b14',
+            theme_color: '#10b981'
+          };
+          const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const link = document.createElement('link');
+          link.rel = 'manifest';
+          link.href = URL.createObjectURL(mBlob);
+          document.head.appendChild(link);
+
+          // Registrar './sw.js' solo si existe físicamente en GitHub Pages (evita SecurityError con Blob URLs)
+          if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+            fetch('./sw.js', { method: 'HEAD' }).then(res => {
+              if (res.ok) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+            }).catch(() => {});
+          }
+        } catch (e) {}
+      }
+    };
+// ... existing code ... -->
+        if (tabId === 'play') setTimeout(() => Globe3D.resize(), 40);
+        if (tabId === 'codex') this.renderCodex();
+        if (tabId === 'travel') PassportManager.render();
+        if (tabId === 'ranking') this.renderRanking();
+      },
+// ... existing code ... -->
+        const pendingDuel = (appState.duels || []).find(d => d.opponentId === p.id && d.status === 'pending' && d.challengerId !== p.id);
+        const banner = document.getElementById('duel-alert-banner');
+        if (pendingDuel && banner) {
+          const ch = appState.players.find(item => item.id === pendingDuel.challengerId);
+          const challengerLabel = ch?.name || pendingDuel.challengerName || (I18N.lang === 'en' ? 'Family' : 'Un familiar');
+          document.getElementById('duel-alert-title').textContent = I18N.lang === 'en'
+            ? `${challengerLabel} challenges you to 7 quests!`
+            : `¡${challengerLabel} te reta a un duelo de 7 preguntas!`;
+          banner.classList.remove('hidden');
+        } else if (banner) {
+          banner.classList.add('hidden');
+        }
+// ... existing code ... -->
+        this.renderGeoBit('idle');
+      },
+      openIncomingDuelModal(duelId) {
+        const duel = (appState.duels || []).find(d => d.id === duelId && d.status === 'pending');
+        if (!duel) return;
+        const candidates = appState.players.filter(pl => pl.id !== duel.challengerId);
+        if (candidates.length === 0) return;
+        const activeId = AppConfig.getActivePlayer().id;
+        const selectedTarget = candidates.find(pl => pl.id === duel.opponentId) || candidates.find(pl => pl.id === activeId) || candidates[0];
+        const challengerLabel = duel.challengerName || (appState.players.find(pl => pl.id === duel.challengerId)?.name) || 'Explorer';
+
+        const box = document.getElementById('incoming-duel-box');
+        box.innerHTML = `
+          <div class="text-5xl animate-bounce">⚔️</div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-rose-400">${I18N.t('duelBannerTag')}</div>
+          <h3 class="font-display font-extrabold text-xl">
+            ${I18N.lang === 'en' ? `Who accepts ${challengerLabel}'s challenge?` : `¿Quién acepta el reto de ${challengerLabel}?`}
+          </h3>
+          <p class="text-xs text-slate-400">
+            ${I18N.lang === 'en' ? `7 exact quests • Pot: ${duel.wager * 2} 🛂` : `7 preguntas exactas • Bote: ${duel.wager * 2} 🛂`}
+          </p>
+          <div class="grid grid-cols-2 gap-2 text-left">
+            ${candidates.map(pl => `
+              <button type="button" onclick="AppConfig.selectActivePlayer('${pl.id}'); UI.openIncomingDuelModal('${duel.id}');"
+                class="btn-3d p-2.5 rounded-2xl border-2 flex items-center gap-2 min-w-0 ${pl.id === selectedTarget.id ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'bg-slate-950 border-slate-800'}">
+                ${AvatarStudio.renderAvatarHTML(pl, 'w-7 h-7')}
+                <span class="text-xs font-extrabold truncate">${pl.name}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="UI.closeModal('modal-incoming-duel')" data-i18n="cancelBtn" class="btn-3d py-2.5 rounded-2xl text-xs font-extrabold bg-slate-800 text-slate-300">Cancelar</button>
+            <button type="button" onclick="AppConfig.selectActivePlayer('${selectedTarget.id}'); UI.closeModal('modal-incoming-duel'); GameEngine.acceptPendingDuel('${duel.id}');"
+              class="btn-3d-crimson py-2.5 rounded-2xl text-xs font-extrabold bg-gradient-to-b from-rose-500 to-rose-600 text-white">
+              ⚡ ${I18N.lang === 'en' ? 'Play Duel!' : '¡Jugar Duelo!'}
+            </button>
+          </div>
+        `;
+        document.getElementById('modal-incoming-duel').classList.remove('hidden');
+      }
+    };
+// ... existing code ... -->

@@ -481,3 +481,10 @@ nav.bottom-nav {
   overflow-y: auto;
   border: 2px solid var(--border);
 }
+
+/* Resalte de país enfocado en la lista de Explorar */
+.country-item.focused-card {
+  border-color: var(--primary);
+  background: #fff7ed;
+  box-shadow: 0 0 0 2px rgba(224, 109, 59, 0.25);
+}

@@ -3,12 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#e06d3b" />
   <title>TerraQuest — Atlas Mundial & Pasaporte Familiar</title>
+  <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/jpeg" href="assets/geobit.jpg" />
   <link rel="apple-touch-icon" href="assets/geobit.jpg" />
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+  <script defer src="data.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="app.js"></script>
 </head>
 <body>
 
@@ -74,12 +79,23 @@
       <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800; font-size:0.85rem;">
         <span id="quizProgress">1 / 8</span>
         <span id="quizLives">❤️❤️❤️</span>
-        <button class="mini-btn" onclick="Game.quit()">✕ Salir</button>
+        <button class="mini-btn" id="quizQuitBtn" onclick="Game.quit()">✕ Salir</button>
       </div>
       <div id="quizMedia"></div>
       <div class="quiz-prompt" id="quizPrompt">¿Qué país es?</div>
       <div class="options-grid" id="quizOptions"></div>
       <div id="quizFeedback" style="margin-top:12px; font-weight:800; min-height:24px;"></div>
+    </div>
+
+    <div id="duelResultView" class="card quiz-box" style="display:none;">
+      <h3 id="duelResultTitle" style="margin-top:0;">⚔️ Resultado del Duelo</h3>
+      <div id="duelResultScore" style="font-size:1.4rem; font-weight:900; margin:10px 0;"></div>
+      <p id="duelResultDetail" style="color:var(--muted); font-size:0.9rem; margin-bottom:14px;"></p>
+      <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+        <button class="mini-btn visited-on" id="duelShareScoreBtn" onclick="Game.shareDuelResult()">📤 Compartir resultado</button>
+        <button class="mini-btn" id="duelRematchBtn" onclick="Game.rematchDuel()">🔄 Revancha</button>
+        <button class="mini-btn" id="duelHomeBtn" onclick="Game.quit()">🏠 Inicio</button>
+      </div>
     </div>
   </section>
 
@@ -88,7 +104,7 @@
     <div class="diorama-banner">
       <img src="assets/banner.jpg" alt="Pasaporte TerraQuest" onerror="this.style.display='none'" />
       <div class="diorama-overlay">
-        <div class="diorama-title">🛂 Pasaporte & Atlas Mundial</div>
+        <div class="diorama-title" id="passportBannerTitle">🛂 Pasaporte & Atlas Mundial</div>
         <p class="diorama-sub" id="passportBannerSub">Haz zoom en cualquier país para ver y marcar tus ciudades visitadas.</p>
       </div>
     </div>
@@ -114,7 +130,7 @@
       <button class="mini-btn visited-on" id="flt-all" onclick="Explore.setFilter('all')">Todos</button>
       <button class="mini-btn" id="flt-visited" onclick="Explore.setFilter('visited')">✈️ Visitados</button>
       <button class="mini-btn" id="flt-wish" onclick="Explore.setFilter('wish')">⭐ Deseados</button>
-      <button class="mini-btn" onclick="Explore.exportPostcard()">🖼️ Postal PNG</button>
+      <button class="mini-btn" id="postcardBtn" onclick="Explore.exportPostcard()">🖼️ Postal PNG</button>
     </div>
 
     <div id="countryList"></div>
@@ -127,29 +143,29 @@
            style="width:68px; height:68px; border-radius:16px; object-fit:cover; border:2px solid var(--border);"
            onerror="this.style.display='none'" />
       <div>
-        <h3 style="margin:0 0 4px;">🏆 Liga Familiar TerraQuest</h3>
-        <div style="font-size:0.84rem; color:var(--muted);">Compite por descubrir países, coleccionar ciudades y ganar XP.</div>
+        <h3 style="margin:0 0 4px;" id="familyLeagueTitle">🏆 Liga Familiar TerraQuest</h3>
+        <div style="font-size:0.84rem; color:var(--muted);" id="familyLeagueSub">Compite por descubrir países, coleccionar ciudades y ganar XP.</div>
       </div>
     </div>
 
     <div class="card">
       <div id="leaderboardList"></div>
-      <button class="mini-btn" style="margin-top:10px; width:100%;" onclick="UI.openProfileModal(true)">+ Añadir Perfil Familiar</button>
+      <button class="mini-btn" id="addProfileOpenBtn" style="margin-top:10px; width:100%;" onclick="UI.openProfileModal()">+ Añadir Perfil Familiar</button>
     </div>
 
     <details class="card" open>
-      <summary style="font-weight:800; cursor:pointer;">⚔️ Reto Rápido / Duelo</summary>
-      <p style="font-size:0.86rem; color:var(--muted); margin:8px 0;">
+      <summary style="font-weight:800; cursor:pointer;" id="duelSummaryTitle">⚔️ Reto Rápido / Duelo</summary>
+      <p style="font-size:0.86rem; color:var(--muted); margin:8px 0;" id="duelDesc">
         Crea un reto de 5 países y compártelo por WhatsApp para competir con la misma partida.
       </p>
-      <button class="mini-btn" onclick="App.shareDuel()">📤 Copiar enlace de duelo</button>
+      <button class="mini-btn" id="shareDuelBtn" onclick="App.shareDuel()">📤 Copiar enlace de duelo</button>
     </details>
 
     <details class="card">
-      <summary style="font-weight:800; cursor:pointer;">⚙️ Copia de Seguridad y Ajustes</summary>
+      <summary style="font-weight:800; cursor:pointer;" id="backupSummaryTitle">⚙️ Copia de Seguridad y Ajustes</summary>
       <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="mini-btn" onclick="App.exportBackup()">💾 Exportar progreso (JSON)</button>
-        <button class="mini-btn" onclick="App.importBackup()">📥 Importar progreso</button>
+        <button class="mini-btn" id="exportJsonBtn" onclick="App.exportBackup()">💾 Exportar progreso (JSON)</button>
+        <button class="mini-btn" id="importJsonBtn" onclick="App.importBackup()">📥 Importar progreso</button>
       </div>
     </details>
   </section>
@@ -171,12 +187,12 @@
 </nav>
 
 <!-- Modal Perfil -->
-<div class="modal-backdrop" id="profileModal">
+<div class="modal-backdrop" id="profileModal" onclick="if(event.target===this) UI.closeModal('profileModal')">
   <div class="modal-card">
-    <h3 style="margin-top:0;">👤 Perfiles de Explorador</h3>
+    <h3 id="profileModalTitle" style="margin-top:0;">👤 Perfiles de Explorador</h3>
     <div id="profileList" style="margin-bottom:12px;"></div>
     <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
-    <div style="font-weight:800; margin-bottom:6px;">Nuevo perfil (1 toque)</div>
+    <div id="newProfileHeading" style="font-weight:800; margin-bottom:6px;">Nuevo perfil (1 toque)</div>
     <input type="text" id="newProfileName" class="search-bar" placeholder="Nombre (ej. Marco, Jaime...)" />
     <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;" id="avatarPicker">
       <button type="button" class="mini-btn visited-on" onclick="UI.pickAvatar(this, 'GEOBIT')">🤖 Geo-Bit</button>
@@ -187,33 +203,32 @@
       <button type="button" class="mini-btn" onclick="UI.pickAvatar(this, '🦉')">🦉</button>
     </div>
     <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; margin-bottom:12px;">
-      <input type="checkbox" id="newProfileKid" /> Modo infantil (&lt;12 años, preguntas adaptadas)
+      <input type="checkbox" id="newProfileKid" />
+      <span id="newProfileKidLabel">Modo infantil (&lt;12 años, preguntas adaptadas)</span>
     </label>
     <div style="display:flex; gap:8px; justify-content:flex-end;">
-      <button class="mini-btn" onclick="UI.closeModal('profileModal')">Cerrar</button>
-      <button class="mini-btn visited-on" onclick="App.createProfile()">Guardar perfil</button>
+      <button class="mini-btn" id="profileCloseBtn" onclick="UI.closeModal('profileModal')">Cerrar</button>
+      <button class="mini-btn visited-on" id="profileSaveBtn" onclick="App.createProfile()">Guardar perfil</button>
     </div>
   </div>
 </div>
 
 <!-- Modal Ciudades Visitadas -->
-<div class="modal-backdrop" id="cityModal">
+<div class="modal-backdrop" id="cityModal" onclick="if(event.target===this) UI.closeModal('cityModal')">
   <div class="modal-card">
     <h3 id="cityModalTitle" style="margin-top:0;">📍 Ciudades visitadas</h3>
     <div id="cityModalSuggested" style="margin-bottom:10px;"></div>
     <div style="display:flex; gap:6px; margin-bottom:10px;">
-      <input type="text" id="customCityInput" class="search-bar" style="margin:0;" placeholder="Añadir otra ciudad..." />
-      <button class="mini-btn visited-on" onclick="Explore.addCustomCity()">Añadir</button>
+      <input type="text" id="customCityInput" class="search-bar" style="margin:0;" placeholder="Añadir otra ciudad..."
+             onkeydown="if(event.key==='Enter') Explore.addCustomCity()" />
+      <button class="mini-btn visited-on" id="cityAddBtn" onclick="Explore.addCustomCity()">Añadir</button>
     </div>
     <div id="cityModalCurrent" class="city-chips" style="margin-bottom:12px;"></div>
     <div style="display:flex; justify-content:flex-end;">
-      <button class="mini-btn" onclick="UI.closeModal('cityModal')">Listo</button>
+      <button class="mini-btn" id="cityDoneBtn" onclick="UI.closeModal('cityModal')">Listo</button>
     </div>
   </div>
 </div>
 
-<script src="data.js"></script>
-<script src="audio.js"></script>
-<script src="app.js"></script>
 </body>
 </html>

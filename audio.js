@@ -1,14 +1,16 @@
-/* Motor de Audio Polifónico (Flow Music Lo-Fi 85 BPM + Ducking + Efectos) */
+/* Motor de Audio Polifónico (Flow Music Lo-Fi 85 BPM + Ducking + Limpieza + Pausa en segundo plano) */
 const AudioEngine = {
   ctx: null,
   flowOn: false,
   loopTimer: null,
   masterGain: null,
   step: 0,
+  listenerBound: false,
 
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
       this.ctx = new AC();
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -18;
@@ -18,25 +20,43 @@ const AudioEngine = {
       this.masterGain.connect(comp);
       comp.connect(this.ctx.destination);
     }
-    if (this.ctx.state === "suspended") this.ctx.resume();
+    if (!this.listenerBound) {
+      this.listenerBound = true;
+      document.addEventListener("visibilitychange", () => {
+        if (!this.flowOn) return;
+        if (document.hidden) {
+          clearInterval(this.loopTimer);
+          this.loopTimer = null;
+        } else if (!this.loopTimer) {
+          this.scheduleBar();
+          this.loopTimer = setInterval(() => this.scheduleBar(), 2820);
+        }
+      });
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
   },
 
   toggleFlow() {
     this.init();
     this.flowOn = !this.flowOn;
-    document.getElementById("musicLabel").textContent = this.flowOn ? "Flow: ON" : "Flow: OFF";
-    document.getElementById("musicBtn").classList.toggle("active", this.flowOn);
-    if (this.flowOn) {
+    const lbl = document.getElementById("musicLabel");
+    const btn = document.getElementById("musicBtn");
+    if (lbl) lbl.textContent = this.flowOn ? "Flow: ON" : "Flow: OFF";
+    if (btn) btn.classList.toggle("active", this.flowOn);
+    clearInterval(this.loopTimer);
+    this.loopTimer = null;
+    if (this.flowOn && !document.hidden) {
       this.step = 0;
       this.scheduleBar();
       this.loopTimer = setInterval(() => this.scheduleBar(), 2820);
-    } else {
-      clearInterval(this.loopTimer);
     }
   },
 
   scheduleBar() {
-    if (!this.flowOn || !this.ctx) return;
+    if (!this.flowOn || !this.ctx || document.hidden) return;
+    if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
     const now = this.ctx.currentTime;
     const chords = [
       [174.61, 220.00, 261.63, 329.63],
@@ -61,6 +81,9 @@ const AudioEngine = {
       osc.connect(filter);
       filter.connect(gain);
       gain.connect(this.masterGain);
+      osc.onended = () => {
+        try { osc.disconnect(); filter.disconnect(); gain.disconnect(); } catch (e) {}
+      };
       osc.start(now);
       osc.stop(now + 2.75);
     });
@@ -74,6 +97,9 @@ const AudioEngine = {
     bGain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
     bass.connect(bGain);
     bGain.connect(this.masterGain);
+    bass.onended = () => {
+      try { bass.disconnect(); bGain.disconnect(); } catch (e) {}
+    };
     bass.start(now);
     bass.stop(now + 1.9);
 
@@ -86,6 +112,9 @@ const AudioEngine = {
       kg.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
       k.connect(kg);
       kg.connect(this.masterGain);
+      k.onended = () => {
+        try { k.disconnect(); kg.disconnect(); } catch (e) {}
+      };
       k.start(now + offset);
       k.stop(now + offset + 0.2);
     });
@@ -93,6 +122,7 @@ const AudioEngine = {
 
   playTone(ok) {
     this.init();
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
     if (this.masterGain) {
       this.masterGain.gain.setTargetAtTime(0.12, now, 0.04);
@@ -108,6 +138,9 @@ const AudioEngine = {
       g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.24);
       o.connect(g);
       g.connect(this.ctx.destination);
+      o.onended = () => {
+        try { o.disconnect(); g.disconnect(); } catch (e) {}
+      };
       o.start(now + i * 0.08);
       o.stop(now + i * 0.08 + 0.26);
     });

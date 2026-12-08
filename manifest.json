@@ -1,0 +1,17 @@
+{
+  "name": "TerraQuest — Atlas Mundial & Pasaporte Familiar",
+  "short_name": "TerraQuest",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#e06d3b",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "assets/geobit.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

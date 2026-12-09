@@ -17,19 +17,27 @@
 </head>
 <body>
 
+<canvas id="confettiCanvas"></canvas>
+
 <header>
   <button class="pill-btn" id="profileSwitchBtn" onclick="UI.openProfileModal()">
     <span id="hdrAvatar">🧭</span>
     <span id="hdrName">Explorador</span>
   </button>
 
-  <button class="pill-btn" id="musicBtn" onclick="AudioEngine.toggleFlow()">
-    🎵 <span id="musicLabel">Flow: OFF</span>
-  </button>
+  <div style="display:flex; align-items:center; gap:6px;">
+    <button class="pill-btn" id="musicBtn" onclick="AudioEngine.toggleFlow()">
+      🎵 <span id="musicLabel">Flow: OFF</span>
+    </button>
 
-  <button class="pill-btn" id="langBtn" onclick="App.toggleLang()">
-    🌐 <span id="langLabel">ES</span>
-  </button>
+    <button class="pill-btn" id="langBtn" onclick="App.toggleLang()">
+      🌐 <span id="langLabel">ES</span>
+    </button>
+
+    <button class="pill-btn" id="helpBtn" onclick="UI.openTutorial(true)" aria-label="Tutorial">
+      ❓
+    </button>
+  </div>
 </header>
 
 <main>
@@ -39,10 +47,14 @@
       <div class="globe-wrapper">
         <canvas id="globeCanvas"></canvas>
 
-        <!-- Mascota Geo-Bit Claymation -->
-        <div class="geobit-companion" onclick="UI.cycleGeoBitTip()">
-          <img src="assets/geobit.jpg" alt="Geo-Bit" class="geobit-thumb"
-               onerror="this.style.display='none'" />
+        <!-- Mascota Geo-Bit Claymation interactiva y animada -->
+        <div class="geobit-companion" id="geobitHomeBox" onclick="GeoBit.poke()">
+          <div class="geobit-rig" id="geobitHomeRig">
+            <img src="assets/geobit.jpg" alt="Geo-Bit" class="geobit-thumb"
+                 onerror="this.style.display='none'" />
+            <span class="geobit-bulb"></span>
+            <span class="geobit-note">🎵</span>
+          </div>
           <div class="geobit-speech" id="geobitTip">
             ¡Hola! Soy Geo-Bit. Toca un país o pulsa Jugar para explorar el mundo.
           </div>
@@ -56,7 +68,7 @@
 
       <div class="mode-strip" id="modeStrip"></div>
 
-      <button class="cta-play" id="startPlayBtn" onclick="Game.start()">
+      <button class="cta-play pulse-cta" id="startPlayBtn" onclick="Game.start()">
         🚀 ¡JUGAR AHORA!
       </button>
 
@@ -66,28 +78,37 @@
           <span>▾</span>
         </summary>
         <div style="margin-top:10px; line-height:1.6;">
-          <div id="familyGoalText">🎯 Meta familiar: 0 / 25 países descubiertos</div>
+          <div id="familyGoalText">🎯 Meta familiar: 0 / 195 países descubiertos</div>
           <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
             <button class="mini-btn" onclick="Game.start('review')" id="reviewMistakesBtn">🧠 Repasar fallos (0)</button>
             <button class="mini-btn" onclick="App.toggleCatalogScope()" id="scopeBtn">📚 Catálogo: Esenciales</button>
+            <button class="mini-btn" onclick="UI.openTutorial(true)" id="reopenTourBtn">🧭 Ver guía</button>
           </div>
         </div>
       </details>
     </div>
 
-    <div id="quizView" class="card quiz-box" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800; font-size:0.85rem;">
+    <div id="quizView" class="card quiz-box" style="display:none; position:relative;">
+      <div id="xpFloatLayer"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800; font-size:0.85rem; gap:8px;">
+        <div class="geobit-quiz-buddy" id="geobitQuizRig" onclick="GeoBit.poke()">
+          <img src="assets/geobit.jpg" alt="Geo-Bit" class="geobit-quiz-img" onerror="this.style.display='none'" />
+          <span class="geobit-bulb"></span>
+        </div>
         <span id="quizProgress">1 / 8</span>
         <span id="quizLives">❤️❤️❤️</span>
         <button class="mini-btn" id="quizQuitBtn" onclick="Game.quit()">✕ Salir</button>
       </div>
-      <div id="quizMedia"></div>
+      <div class="quiz-progress-bar">
+        <div class="quiz-progress-fill" id="quizProgressFill"></div>
+      </div>
+      <div id="quizMedia" class="quiz-media-enter"></div>
       <div class="quiz-prompt" id="quizPrompt">¿Qué país es?</div>
       <div class="options-grid" id="quizOptions"></div>
       <div id="quizFeedback" style="margin-top:12px; font-weight:800; min-height:24px;"></div>
     </div>
 
-    <div id="duelResultView" class="card quiz-box" style="display:none;">
+    <div id="duelResultView" class="card quiz-box pop-in" style="display:none;">
       <h3 id="duelResultTitle" style="margin-top:0;">⚔️ Resultado del Duelo</h3>
       <div id="duelResultScore" style="font-size:1.4rem; font-weight:900; margin:10px 0;"></div>
       <p id="duelResultDetail" style="color:var(--muted); font-size:0.9rem; margin-bottom:14px;"></p>
@@ -186,9 +207,34 @@
   </button>
 </nav>
 
+<!-- Modal Mini-Tutorial Interactivo -->
+<div class="modal-backdrop" id="tutorialModal" onclick="if(event.target===this) UI.closeTutorial()">
+  <div class="modal-card tutorial-card pop-in">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <span class="tut-badge" id="tutStepBadge">Paso 1 de 4</span>
+      <button class="mini-btn" id="tutSkipBtn" onclick="UI.closeTutorial()">Saltar ✕</button>
+    </div>
+
+    <div class="tut-hero">
+      <img src="assets/geobit.jpg" alt="Geo-Bit" class="tut-avatar float-slow" onerror="this.style.display='none'" />
+      <div class="tut-visual" id="tutVisualIcon">🌍</div>
+    </div>
+
+    <h3 id="tutTitle" style="margin:8px 0 6px; text-align:center;">¡Bienvenido a TerraQuest!</h3>
+    <p id="tutBody" style="color:var(--muted); font-size:0.92rem; line-height:1.45; text-align:center; margin:0 0 14px;"></p>
+
+    <div class="tut-dots" id="tutDots"></div>
+
+    <div style="display:flex; justify-content:space-between; gap:8px; margin-top:14px;">
+      <button class="mini-btn" id="tutPrevBtn" onclick="UI.prevTutorialStep()">← Anterior</button>
+      <button class="mini-btn visited-on" id="tutNextBtn" onclick="UI.nextTutorialStep()" style="flex:1;">Siguiente →</button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal Perfil -->
 <div class="modal-backdrop" id="profileModal" onclick="if(event.target===this) UI.closeModal('profileModal')">
-  <div class="modal-card">
+  <div class="modal-card pop-in">
     <h3 id="profileModalTitle" style="margin-top:0;">👤 Perfiles de Explorador</h3>
     <div id="profileList" style="margin-bottom:12px;"></div>
     <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
@@ -215,7 +261,7 @@
 
 <!-- Modal Ciudades Visitadas -->
 <div class="modal-backdrop" id="cityModal" onclick="if(event.target===this) UI.closeModal('cityModal')">
-  <div class="modal-card">
+  <div class="modal-card pop-in">
     <h3 id="cityModalTitle" style="margin-top:0;">📍 Ciudades visitadas</h3>
     <div id="cityModalSuggested" style="margin-bottom:10px;"></div>
     <div style="display:flex; gap:6px; margin-bottom:10px;">

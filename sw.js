@@ -1,4 +1,4 @@
-const CACHE_NAME = 'terraquest-v8';
+const CACHE_NAME = 'terraquest-v13';
 const CORE_ASSETS = [
   './',
   './index.html',

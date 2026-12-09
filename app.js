@@ -24,6 +24,7 @@ const Storage = {
     return {
       lang: raw && raw.lang === "en" ? "en" : "es",
       catalogAll: Boolean(raw && raw.catalogAll),
+      tutorialSeen: Boolean(raw && raw.tutorialSeen),
       activeId,
       profiles
     };
@@ -106,7 +107,13 @@ const I18N = {
     gameOver: "💔 ¡Sin vidas! Inténtalo de nuevo",
     roundComplete: "🎉 ¡Ronda completada!",
     postcardTitle: "🌍 Pasaporte TerraQuest",
-    postcardEmpty: "Aún no has marcado países visitados. ¡Explora el mapa y marca tu primer destino!"
+    postcardEmpty: "Aún no has marcado países visitados. ¡Explora el mapa y marca tu primer destino!",
+    reopenTour: "🧭 Ver guía",
+    tutSkip: "Saltar ✕",
+    tutPrev: "← Anterior",
+    tutNext: "Siguiente →",
+    tutFinish: "¡Empezar a explorar! 🚀",
+    tutStepOf: "Paso {cur} de {tot}"
   },
   en: {
     play: "Play",
@@ -160,7 +167,13 @@ const I18N = {
     gameOver: "💔 Out of lives! Try again",
     roundComplete: "🎉 Round complete!",
     postcardTitle: "🌍 TerraQuest Passport",
-    postcardEmpty: "No visited countries marked yet. Explore the map and pin your first trip!"
+    postcardEmpty: "No visited countries marked yet. Explore the map and pin your first trip!",
+    reopenTour: "🧭 View guide",
+    tutSkip: "Skip ✕",
+    tutPrev: "← Previous",
+    tutNext: "Next →",
+    tutFinish: "Start exploring! 🚀",
+    tutStepOf: "Step {cur} of {tot}"
   }
 };
 
@@ -213,7 +226,10 @@ const App = {
 
     Globe3D.init();
     Explore.init();
-    this.checkDuelParam();
+    const isDuelStart = this.checkDuelParam();
+    if (!isDuelStart && !this.state.tutorialSeen) {
+      setTimeout(() => UI.openTutorial(false), 380);
+    }
   },
 
   checkDuelParam() {
@@ -225,8 +241,10 @@ const App = {
       const duelCountries = isos.map(iso => COUNTRIES.find(c => c.iso === iso)).filter(Boolean);
       if (duelCountries.length) {
         Game.startCustomQueue(duelCountries, true);
+        return true;
       }
     } catch (e) {}
+    return false;
   },
 
   updateScopeButton() {
@@ -271,6 +289,8 @@ const App = {
     document.getElementById("exportJsonBtn").textContent = this.t("exportJson");
     document.getElementById("importJsonBtn").textContent = this.t("importJson");
     document.getElementById("quizQuitBtn").textContent = this.t("quitQuiz");
+    const tourBtn = document.getElementById("reopenTourBtn");
+    if (tourBtn) tourBtn.textContent = this.t("reopenTour");
     this.updateScopeButton();
 
     document.getElementById("profileModalTitle").textContent = this.t("profModalTitle");
@@ -362,6 +382,7 @@ const App = {
     }, this.state.profiles.length));
     this.state.activeId = id;
     Storage.save(this.state);
+    setTimeout(() => UI.openTutorial(true), 250);
     document.getElementById("newProfileName").value = "";
     document.getElementById("newProfileKid").checked = false;
     UI.closeModal("profileModal");
@@ -392,6 +413,7 @@ const App = {
   switchProfile(id) {
     this.state.activeId = id;
     Storage.save(this.state);
+    setTimeout(() => UI.openTutorial(true), 250);
     UI.closeModal("profileModal");
     if (Game.inProgress) Game.quit();
     this.syncHeader();
@@ -465,6 +487,7 @@ const Globe3D = {
   lastPos: null,
   clayImg: null,
   currentProj: null,
+  ripples: [],
 
   init() {
     this.canvas = document.getElementById("globeCanvas");
@@ -491,11 +514,13 @@ const Globe3D = {
       this.rot[0] += dx * 0.45;
       this.rot[1] = Math.max(-75, Math.min(75, this.rot[1] - dy * 0.45));
       this.vel = [dx * 0.12, -dy * 0.06];
+      GeoBit.lean(dx);
       this.lastPos = [e.clientX, e.clientY];
     });
     this.canvas.addEventListener("pointerup", e => {
       const wasTap = this.dragging && this.movedDist < 12;
       this.dragging = false;
+      GeoBit.clearLean();
       if (wasTap) this.handleTap(e);
     });
 
@@ -515,6 +540,7 @@ const Globe3D = {
     const rect = this.canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+    this.ripples.push({ x, y, r: 4, alpha: 0.95 });
     const coords = this.currentProj.invert([x, y]);
     if (!coords || isNaN(coords[0])) return;
 
@@ -607,6 +633,20 @@ const Globe3D = {
         }
       }
     });
+
+    // Ondas táctiles al pulsar sobre el globo
+    if (this.ripples.length) {
+      this.ripples.forEach(rp => {
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(250, 204, 21, ${rp.alpha})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        rp.r += 1.6;
+        rp.alpha -= 0.04;
+      });
+      this.ripples = this.ripples.filter(rp => rp.alpha > 0);
+    }
   }
 };
 
@@ -735,11 +775,26 @@ const Explore = {
     document.getElementById("mapFocusLabel").textContent = `${meta.flag} ${meta[lang]}`;
     const btn = document.getElementById("quickAddCityBtn");
     btn.style.display = "inline-flex";
+
+    const p = App.getActive();
+    const qInput = document.getElementById("searchInput");
+    if (qInput && qInput.value.trim()) qInput.value = "";
+    if ((this.filter === "visited" && !p.visited.includes(iso)) ||
+        (this.filter === "wish" && !p.wish.includes(iso))) {
+      this.filter = "all";
+      ["all", "visited", "wish"].forEach(id => {
+        document.getElementById(`flt-${id}`).classList.toggle("visited-on", id === "all");
+      });
+    }
+
     this.renderList();
 
+    const listEl = document.getElementById("countryList");
     if (scrollTop) {
       const mapEl = document.querySelector(".explore-map-box");
       if (mapEl) mapEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else if (listEl && listEl.firstElementChild) {
+      listEl.firstElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
     if (!this.svg) return;
@@ -941,6 +996,10 @@ const Explore = {
     });
 
     if (this.focusedIso) {
+      if (!list.some(c => c.iso === this.focusedIso)) {
+        const focusedMeta = COUNTRIES.find(c => c.iso === this.focusedIso);
+        if (focusedMeta) list.unshift(focusedMeta);
+      }
       list = [...list].sort((a, b) => (a.iso === this.focusedIso ? -1 : b.iso === this.focusedIso ? 1 : 0));
     }
 
@@ -1167,6 +1226,9 @@ const Game = {
 
     if (this.idx >= this.queue.length) {
       AudioEngine.playTone(true);
+      const fill = document.getElementById("quizProgressFill");
+      if (fill) fill.style.width = "100%";
+      if (this.scoreCount > 0) FX.burstConfetti();
       if (this.isDuel) {
         this.showDuelSummary();
       } else {
@@ -1184,10 +1246,15 @@ const Game = {
       : this.selectedMode;
 
     document.getElementById("quizProgress").textContent = `${this.idx + 1} / ${this.queue.length}`;
+    const fill = document.getElementById("quizProgressFill");
+    if (fill) fill.style.width = `${Math.round((this.idx / Math.max(1, this.queue.length)) * 100)}%`;
     document.getElementById("quizLives").textContent = this.selectedMode === "survival" ? "❤️".repeat(Math.max(0, this.lives)) : "⭐";
     document.getElementById("quizFeedback").textContent = "";
 
     const media = document.getElementById("quizMedia");
+    media.classList.remove("quiz-media-enter");
+    void media.offsetWidth;
+    media.classList.add("quiz-media-enter");
     const prompt = document.getElementById("quizPrompt");
     let askCapitals = false;
 
@@ -1230,6 +1297,8 @@ const Game = {
       p.streak += 1;
       p.mistakes = (p.mistakes || []).filter(x => x !== current.iso);
       document.getElementById("quizFeedback").textContent = App.state.lang === "es" ? "✅ ¡Correcto! +15 XP" : "✅ Correct! +15 XP";
+      FX.spawnXpFloat("+15 XP");
+      GeoBit.setEmotion("happy", 850);
     } else {
       btn.classList.add("wrong");
       AudioEngine.playTone(false);
@@ -1237,6 +1306,7 @@ const Game = {
       if (this.selectedMode === "survival") this.lives--;
       p.mistakes = Array.from(new Set([...(p.mistakes || []), current.iso]));
       document.getElementById("quizFeedback").textContent = `${App.state.lang === "es" ? "❌ Era" : "❌ It was"} ${current[App.state.lang]}`;
+      GeoBit.setEmotion("sad", 850);
     }
 
     Storage.save(App.state);
@@ -1245,6 +1315,111 @@ const Game = {
       this.idx++;
       this.renderQuestion();
     }, 950);
+  }
+};
+
+
+
+const GeoBit = {
+  stateTimer: null,
+
+  setEmotion(emotion, duration = 850) {
+    const rigs = [
+      document.getElementById("geobitHomeRig"),
+      document.getElementById("geobitQuizRig")
+    ].filter(Boolean);
+
+    clearTimeout(this.stateTimer);
+    rigs.forEach(rig => {
+      rig.classList.remove("state-poke", "state-happy", "state-sad");
+      void rig.offsetWidth;
+      rig.classList.add(`state-${emotion}`);
+    });
+
+    this.stateTimer = setTimeout(() => {
+      rigs.forEach(rig => rig.classList.remove("state-poke", "state-happy", "state-sad"));
+    }, duration);
+  },
+
+  setMusicMode(isOn) {
+    const homeRig = document.getElementById("geobitHomeRig");
+    if (homeRig) homeRig.classList.toggle("state-music", Boolean(isOn));
+  },
+
+  lean(dx) {
+    const homeRig = document.getElementById("geobitHomeRig");
+    if (!homeRig) return;
+    homeRig.classList.remove("lean-left", "lean-right");
+    if (dx < -2) homeRig.classList.add("lean-left");
+    else if (dx > 2) homeRig.classList.add("lean-right");
+  },
+
+  clearLean() {
+    const homeRig = document.getElementById("geobitHomeRig");
+    if (homeRig) homeRig.classList.remove("lean-left", "lean-right");
+  },
+
+  poke() {
+    this.setEmotion("poke", 600);
+    AudioEngine.playTone(true);
+    UI.cycleGeoBitTip();
+  }
+};
+
+const FX = {
+  spawnXpFloat(text) {
+    const layer = document.getElementById("xpFloatLayer");
+    if (!layer) return;
+    const tag = document.createElement("div");
+    tag.className = "xp-float-tag";
+    tag.textContent = text;
+    layer.appendChild(tag);
+    setTimeout(() => tag.remove(), 950);
+  },
+
+  burstConfetti() {
+    const canvas = document.getElementById("confettiCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const colors = ["#e06d3b", "#eab308", "#2a7f62", "#2563eb", "#ec4899"];
+    const pieces = Array.from({ length: 55 }, () => ({
+      x: w * 0.5 + (Math.random() - 0.5) * 140,
+      y: h * 0.38,
+      vx: (Math.random() - 0.5) * 9,
+      vy: -4 - Math.random() * 7,
+      size: 6 + Math.random() * 5,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.25
+    }));
+
+    let frame = 0;
+    const tick = () => {
+      ctx.clearRect(0, 0, w, h);
+      pieces.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.28;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+        ctx.restore();
+      });
+      frame++;
+      if (frame < 75) requestAnimationFrame(tick);
+      else ctx.clearRect(0, 0, w, h);
+    };
+    requestAnimationFrame(tick);
   }
 };
 
@@ -1311,6 +1486,104 @@ const UI = {
 
   closeModal(id) {
     document.getElementById(id).classList.remove("open");
+  },
+
+  tutStep: 0,
+  tutSteps: {
+    es: [
+      {
+        icon: "🌍",
+        title: "¡Bienvenido a TerraQuest!",
+        body: "Soy Geo-Bit, tu guía de expedición. Gira el globo 3D con el dedo o toca cualquier país para descubrirlo al instante."
+      },
+      {
+        icon: "🎮",
+        title: "5 Modos de Juego y Duelos",
+        body: "Elige entre Clásico, Banderas, Capitales, Siluetas o 3 Vidas. Gana +15 XP por cada acierto o reta a tu familia con un enlace de duelo."
+      },
+      {
+        icon: "🛂",
+        title: "Pasaporte y Ciudades Visitadas",
+        body: "En la pestaña Explorar haz zoom sobre cualquier país, marca tus destinos visitados o deseados y añade cada ciudad donde hayas estado."
+      },
+      {
+        icon: "🏆",
+        title: "Perfiles Familiares y Postal PNG",
+        body: "Crea un perfil para cada miembro de la familia (con modo adaptado <12 años) y exporta una Postal PNG con todos vuestros viajes."
+      }
+    ],
+    en: [
+      {
+        icon: "🌍",
+        title: "Welcome to TerraQuest!",
+        body: "I'm Geo-Bit, your expedition guide. Spin the 3D globe with your finger or tap any country to inspect it right away."
+      },
+      {
+        icon: "🎮",
+        title: "5 Game Modes & Family Duels",
+        body: "Choose Classic, Flags, Capitals, Silhouettes, or 3 Lives. Earn +15 XP per correct answer or challenge your family with a duel link."
+      },
+      {
+        icon: "🛂",
+        title: "Passport & Visited Cities",
+        body: "In the Explore tab, zoom into any country, mark visited or wishlist destinations, and pin every city you've explored."
+      },
+      {
+        icon: "🏆",
+        title: "Family Profiles & PNG Postcard",
+        body: "Create a profile for each family member (including an adapted <12 kids mode) and export a PNG Postcard of your travels."
+      }
+    ]
+  },
+
+  openTutorial(manual = false) {
+    this.tutStep = 0;
+    this.renderTutorialStep();
+    document.getElementById("tutorialModal").classList.add("open");
+  },
+
+  renderTutorialStep() {
+    const lang = App.state.lang;
+    const steps = this.tutSteps[lang] || this.tutSteps.es;
+    const cur = steps[this.tutStep];
+    document.getElementById("tutStepBadge").textContent = App.t("tutStepOf")
+      .replace("{cur}", this.tutStep + 1)
+      .replace("{tot}", steps.length);
+    document.getElementById("tutVisualIcon").textContent = cur.icon;
+    document.getElementById("tutTitle").textContent = cur.title;
+    document.getElementById("tutBody").textContent = cur.body;
+    document.getElementById("tutSkipBtn").textContent = App.t("tutSkip");
+    document.getElementById("tutPrevBtn").textContent = App.t("tutPrev");
+    document.getElementById("tutPrevBtn").style.visibility = this.tutStep === 0 ? "hidden" : "visible";
+    document.getElementById("tutNextBtn").textContent =
+      this.tutStep === steps.length - 1 ? App.t("tutFinish") : App.t("tutNext");
+
+    document.getElementById("tutDots").innerHTML = steps.map((_, idx) =>
+      `<span class="tut-dot ${idx === this.tutStep ? "active" : ""}"></span>`
+    ).join("");
+  },
+
+  nextTutorialStep() {
+    const steps = this.tutSteps[App.state.lang] || this.tutSteps.es;
+    if (this.tutStep < steps.length - 1) {
+      this.tutStep++;
+      this.renderTutorialStep();
+    } else {
+      this.closeTutorial();
+    }
+  },
+
+  prevTutorialStep() {
+    if (this.tutStep > 0) {
+      this.tutStep--;
+      this.renderTutorialStep();
+    }
+  },
+
+  closeTutorial() {
+    App.state.tutorialSeen = true;
+    Storage.save(App.state);
+    this.closeModal("tutorialModal");
   }
 };
 

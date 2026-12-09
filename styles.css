@@ -488,3 +488,351 @@ nav.bottom-nav {
   background: #fff7ed;
   box-shadow: 0 0 0 2px rgba(224, 109, 59, 0.25);
 }
+
+/* ==========================================================================
+   ANIMACIONES TÁCTILES, CONFETI Y MINI-TUTORIAL
+   ========================================================================== */
+#confettiCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 90;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes pulseSoft {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.018); }
+}
+
+@keyframes shakeWrong {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes bounceCorrect {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes floatXpUp {
+  0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(1.15); }
+}
+
+@keyframes pulsePin {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
+}
+
+.geobit-companion {
+  animation: floatSlow 3.4s ease-in-out infinite;
+  transition: transform 0.15s ease;
+}
+.geobit-companion:active {
+  transform: scale(0.96);
+}
+
+.pulse-cta {
+  animation: pulseSoft 2.6s ease-in-out infinite;
+}
+.pulse-cta:active {
+  animation: none;
+  transform: translateY(3px);
+}
+
+.pop-in {
+  animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.quiz-media-enter {
+  animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.opt-btn {
+  transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+.opt-btn:active {
+  transform: translateY(2px) scale(0.98);
+}
+.opt-btn.correct {
+  animation: bounceCorrect 0.35s ease;
+}
+.opt-btn.wrong {
+  animation: shakeWrong 0.36s ease;
+}
+
+.quiz-progress-bar {
+  width: 100%;
+  height: 7px;
+  background: var(--surface-soft);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 8px 0 4px;
+}
+.quiz-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--primary) 0%, var(--gold) 100%);
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#xpFloatLayer {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  pointer-events: none;
+  z-index: 15;
+}
+.xp-float-tag {
+  position: absolute;
+  left: 0;
+  white-space: nowrap;
+  background: #16a34a;
+  color: #fff;
+  font-weight: 900;
+  font-size: 0.85rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  box-shadow: 0 4px 10px rgba(22, 163, 74, 0.3);
+  animation: floatXpUp 0.9s ease-out forwards;
+}
+
+.nav-btn {
+  transition: transform 0.14s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.nav-btn.active .nav-icon {
+  transform: translateY(-2px) scale(1.12);
+  display: inline-block;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.city-pin circle {
+  animation: pulsePin 2.2s ease-in-out infinite;
+}
+
+/* Estilos del Mini-Tutorial */
+.tutorial-card {
+  max-width: 390px;
+}
+.tut-badge {
+  background: #ffedd5;
+  color: var(--primary-dark);
+  font-weight: 800;
+  font-size: 0.78rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.tut-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%);
+  border-radius: 18px;
+  padding: 16px;
+  margin: 6px 0 10px;
+}
+.tut-avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  object-fit: cover;
+  border: 2px solid #f59e0b;
+}
+.tut-visual {
+  font-size: 3rem;
+  line-height: 1;
+}
+.float-slow {
+  animation: floatSlow 3s ease-in-out infinite;
+}
+.tut-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.tut-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+.tut-dot.active {
+  width: 22px;
+  background: var(--primary);
+}
+
+/* ==========================================================================
+   GEO-BIT ANIMADO Y REACTIVO A ESTÍMULOS
+   ========================================================================== */
+.geobit-rig {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  transform-origin: 50% 85%;
+  animation: geobitIdle 3.2s ease-in-out infinite;
+}
+
+.geobit-thumb {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  object-fit: cover;
+  border: 1.5px solid #f59e0b;
+  display: block;
+}
+
+/* Bombilla de la antena con brillo vivo */
+.geobit-bulb {
+  position: absolute;
+  top: 2px;
+  left: 47%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fef08a;
+  box-shadow: 0 0 8px 3px rgba(250, 204, 21, 0.85);
+  pointer-events: none;
+  animation: bulbPulse 1.8s ease-in-out infinite;
+}
+
+/* Nota musical flotante cuando Flow Music está ON */
+.geobit-note {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  font-size: 0.78rem;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Mini Geo-Bit en el Quiz */
+.geobit-quiz-buddy {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  cursor: pointer;
+  transform-origin: 50% 85%;
+  animation: geobitIdle 3.2s ease-in-out infinite;
+}
+.geobit-quiz-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  object-fit: cover;
+  border: 1.5px solid var(--primary);
+  display: block;
+}
+.geobit-quiz-buddy .geobit-bulb {
+  width: 6px;
+  height: 6px;
+  top: 1px;
+}
+
+@keyframes geobitIdle {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  25%      { transform: translateY(-2.5px) rotate(-2.5deg) scale(1.02, 0.99); }
+  50%      { transform: translateY(0) rotate(0deg) scale(0.99, 1.02); }
+  75%      { transform: translateY(-2px) rotate(2.5deg) scale(1.01, 0.99); }
+}
+
+@keyframes bulbPulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.85); }
+  50%      { opacity: 1; transform: scale(1.25); }
+}
+
+@keyframes geobitPoke {
+  0%   { transform: scale(1, 1) translateY(0); }
+  20%  { transform: scale(1.16, 0.84) translateY(3px); }
+  45%  { transform: scale(0.9, 1.14) translateY(-10px) rotate(-6deg); }
+  70%  { transform: scale(1.06, 0.94) translateY(0) rotate(4deg); }
+  100% { transform: scale(1, 1) translateY(0) rotate(0deg); }
+}
+
+@keyframes geobitHappy {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  20%      { transform: translateY(-9px) rotate(-8deg) scale(1.1); }
+  45%      { transform: translateY(0) rotate(0deg) scale(1.05, 0.95); }
+  70%      { transform: translateY(-7px) rotate(8deg) scale(1.1); }
+}
+
+@keyframes geobitSad {
+  0%   { transform: translateY(0) rotate(0deg); }
+  30%  { transform: translateY(4px) rotate(-9deg) scale(0.96); }
+  70%  { transform: translateY(4px) rotate(-7deg) scale(0.96); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+@keyframes geobitGroove {
+  0%, 100% { transform: rotate(-4deg) translateY(0); }
+  50%      { transform: rotate(4deg) translateY(-3px); }
+}
+
+@keyframes noteFloat {
+  0%   { opacity: 0; transform: translate(0, 4px) scale(0.7); }
+  40%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(6px, -14px) scale(1.1); }
+}
+
+/* Estados dinámicos aplicados por JS */
+.geobit-rig.state-poke, .geobit-quiz-buddy.state-poke {
+  animation: geobitPoke 0.55s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.geobit-rig.state-poke .geobit-bulb, .geobit-quiz-buddy.state-poke .geobit-bulb {
+  background: #ffffff;
+  box-shadow: 0 0 14px 6px #facc15;
+}
+
+.geobit-rig.state-happy, .geobit-quiz-buddy.state-happy {
+  animation: geobitHappy 0.75s ease !important;
+}
+.geobit-rig.state-happy .geobit-bulb, .geobit-quiz-buddy.state-happy .geobit-bulb {
+  background: #86efac;
+  box-shadow: 0 0 14px 6px #22c55e;
+}
+
+.geobit-rig.state-sad, .geobit-quiz-buddy.state-sad {
+  animation: geobitSad 0.8s ease !important;
+  filter: saturate(0.7);
+}
+.geobit-rig.state-sad .geobit-bulb, .geobit-quiz-buddy.state-sad .geobit-bulb {
+  background: #fca5a5;
+  box-shadow: 0 0 6px 2px rgba(239, 68, 68, 0.5);
+  animation: none;
+}
+
+.geobit-rig.state-music {
+  animation: geobitGroove 0.7s ease-in-out infinite !important;
+}
+.geobit-rig.state-music .geobit-note {
+  animation: noteFloat 1.4s ease-out infinite;
+}
+
+.geobit-rig.lean-left {
+  transform: rotate(-8deg) translateX(-2px);
+  transition: transform 0.15s ease;
+}
+.geobit-rig.lean-right {
+  transform: rotate(8deg) translateX(2px);
+  transition: transform 0.15s ease;
+}

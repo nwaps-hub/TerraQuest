@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="clay">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -21,20 +21,26 @@
 
 <header>
   <button class="pill-btn" id="profileSwitchBtn" onclick="UI.openProfileModal()">
-    <span id="hdrAvatar">🧭</span>
-    <span id="hdrName">Explorador</span>
+    <span id="hdrAvatar"></span>
+    <span id="hdrName">Nwaps</span>
+    <span id="hdrAdminBadge" class="admin-tag" style="display:none;">ADMIN</span>
   </button>
 
-  <div style="display:flex; align-items:center; gap:6px;">
-    <button class="pill-btn" id="musicBtn" onclick="AudioEngine.toggleFlow()">
-      🎵 <span id="musicLabel">Flow: OFF</span>
+  <div class="header-actions">
+    <button class="pill-btn" id="themeCycleBtn" onclick="UI.openThemeModal()" title="Estilo visual">
+      <span class="t-icon ti-star"></span>
+      <span id="themeShortLabel">Clay</span>
+    </button>
+
+    <button class="pill-btn" id="musicBtn" onclick="AudioEngine.toggleMusic()">
+      🎵 <span id="musicLabel">OFF</span>
     </button>
 
     <button class="pill-btn" id="langBtn" onclick="App.toggleLang()">
       🌐 <span id="langLabel">ES</span>
     </button>
 
-    <button class="pill-btn" id="helpBtn" onclick="UI.openTutorial(true)" aria-label="Tutorial">
+    <button class="pill-btn" id="helpBtn" onclick="UI.openTutorial()" aria-label="Tutorial">
       ❓
     </button>
   </div>
@@ -44,75 +50,113 @@
   <!-- PESTAÑA 1: JUGAR -->
   <section id="tab-play" class="tab-panel active">
     <div id="homeView">
-      <div class="globe-wrapper">
-        <canvas id="globeCanvas"></canvas>
-
-        <!-- Mascota Geo-Bit Claymation interactiva y animada -->
-        <div class="geobit-companion" id="geobitHomeBox" onclick="GeoBit.poke()">
-          <div class="geobit-rig" id="geobitHomeRig">
-            <img src="assets/geobit.jpg" alt="Geo-Bit" class="geobit-thumb"
-                 onerror="this.style.display='none'" />
-            <span class="geobit-bulb"></span>
-            <span class="geobit-note">🎵</span>
-          </div>
-          <div class="geobit-speech" id="geobitTip">
-            ¡Hola! Soy Geo-Bit. Toca un país o pulsa Jugar para explorar el mundo.
+      <!-- Compañero Geo-Bit Articulado y Conversacional -->
+      <div class="geobit-stage card">
+        <div class="geobit-character" id="geobitHomeChar" onclick="GeoBit.interact()">
+          <div class="geobit-body-bob">
+            <div class="geobit-head-tilt">
+              <div class="geobit-frame-ring" id="geobitFrameRing">
+                <img src="assets/geobit.jpg" alt="Geo-Bit" class="geobit-portrait" />
+              </div>
+              <span class="geobit-antenna-glow"></span>
+              <span class="geobit-sparkle">✨</span>
+            </div>
           </div>
         </div>
-
-        <div class="globe-badge">
-          <span id="globeHint">👆 Arrastra para girar · Toca un país</span>
-          <span id="globeVisitedCount">✈️ 0 países</span>
+        <div class="geobit-dialogue">
+          <div class="geobit-name-row">
+            <strong>Geo-Bit</strong>
+            <span class="geobit-mood-pill" id="geobitMoodLabel">🧭 Listo para explorar</span>
+          </div>
+          <p id="geobitSpeechText">¡Hola! Soy Geo-Bit. Gira el globo o toca un país para ponerte a prueba.</p>
         </div>
       </div>
 
+      <!-- Globo 3D estrictamente esférico (1:1) -->
+      <div class="globe-card">
+        <div class="globe-square-box">
+          <canvas id="globeCanvas"></canvas>
+        </div>
+        <div class="globe-footer-bar">
+          <span id="globeHint">👆 Arrastra para girar · Toca un país</span>
+          <span id="globeVisitedCount">✈️ 0 / 195</span>
+        </div>
+      </div>
+
+      <!-- Selector de Modos con Iconos Temáticos -->
       <div class="mode-strip" id="modeStrip"></div>
 
-      <button class="cta-play pulse-cta" id="startPlayBtn" onclick="Game.start()">
-        🚀 ¡JUGAR AHORA!
+      <button class="cta-play" id="startPlayBtn" onclick="Game.start()">
+        <span class="t-icon ti-game"></span>
+        <span id="startPlayText">¡JUGAR AHORA!</span>
       </button>
 
-      <details class="stats-drawer">
+      <!-- Resumen de Nivel, Insignias y Trayectoria -->
+      <details class="stats-drawer" open>
         <summary>
           <span id="statsSummaryText">⭐ Nivel 1 · 0 XP · 🔥 Racha 0</span>
           <span>▾</span>
         </summary>
-        <div style="margin-top:10px; line-height:1.6;">
+        <div class="drawer-body">
           <div id="familyGoalText">🎯 Meta familiar: 0 / 195 países descubiertos</div>
-          <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+          <div class="drawer-btn-row">
             <button class="mini-btn" onclick="Game.start('review')" id="reviewMistakesBtn">🧠 Repasar fallos (0)</button>
             <button class="mini-btn" onclick="App.toggleCatalogScope()" id="scopeBtn">📚 Catálogo: Esenciales</button>
-            <button class="mini-btn" onclick="UI.openTutorial(true)" id="reopenTourBtn">🧭 Ver guía</button>
+            <button class="mini-btn" onclick="UI.openTrajectoryModal()" id="trajectoryOpenBtn">🏅 Insignias & Trayectoria</button>
           </div>
         </div>
       </details>
     </div>
 
+    <!-- VISTA DE PARTIDA ACTIVA -->
     <div id="quizView" class="card quiz-box" style="display:none; position:relative;">
       <div id="xpFloatLayer"></div>
-      <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800; font-size:0.85rem; gap:8px;">
-        <div class="geobit-quiz-buddy" id="geobitQuizRig" onclick="GeoBit.poke()">
-          <img src="assets/geobit.jpg" alt="Geo-Bit" class="geobit-quiz-img" onerror="this.style.display='none'" />
-          <span class="geobit-bulb"></span>
-        </div>
+      <div class="quiz-top-bar">
         <span id="quizProgress">1 / 8</span>
+        <span id="quizComboBadge" class="combo-pill" style="display:none;">🔥 x2</span>
         <span id="quizLives">❤️❤️❤️</span>
         <button class="mini-btn" id="quizQuitBtn" onclick="Game.quit()">✕ Salir</button>
       </div>
       <div class="quiz-progress-bar">
         <div class="quiz-progress-fill" id="quizProgressFill"></div>
       </div>
+
+      <!-- Geo-Bit Tutor dentro de la partida -->
+      <div class="quiz-geobit-row">
+        <div class="geobit-character mini" id="geobitQuizChar" onclick="GeoBit.interact()">
+          <div class="geobit-body-bob">
+            <div class="geobit-head-tilt">
+              <img src="assets/geobit.jpg" alt="Geo-Bit" class="geobit-portrait" />
+              <span class="geobit-antenna-glow"></span>
+            </div>
+          </div>
+        </div>
+        <div class="quiz-geobit-bubble" id="quizGeoBitComment">
+          ¡Fíjate bien en los detalles!
+        </div>
+      </div>
+
       <div id="quizMedia" class="quiz-media-enter"></div>
       <div class="quiz-prompt" id="quizPrompt">¿Qué país es?</div>
       <div class="options-grid" id="quizOptions"></div>
-      <div id="quizFeedback" style="margin-top:12px; font-weight:800; min-height:24px;"></div>
+
+      <!-- Caja de Dato Curioso + Botón Continuar -->
+      <div id="quizFeedbackBox" class="feedback-panel" style="display:none;">
+        <div id="quizFeedback" class="feedback-title"></div>
+        <div id="quizFunFact" class="fun-fact-text"></div>
+        <button class="mini-btn visited-on" id="quizNextBtn" onclick="Game.nextQuestion()" style="margin-top:8px; width:100%;">
+          Siguiente ➔
+        </button>
+      </div>
     </div>
 
+    <!-- RESULTADO DE DUELO -->
     <div id="duelResultView" class="card quiz-box pop-in" style="display:none;">
       <h3 id="duelResultTitle" style="margin-top:0;">⚔️ Resultado del Duelo</h3>
-      <div id="duelResultScore" style="font-size:1.4rem; font-weight:900; margin:10px 0;"></div>
+      <div id="duelResultScore" style="font-size:1.3rem; font-weight:900; margin:10px 0;"></div>
       <p id="duelResultDetail" style="color:var(--muted); font-size:0.9rem; margin-bottom:14px;"></p>
       <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+        <button class="mini-btn visited-on" id="duelTurnBtn" onclick="Game.playNextDuelTurn()" style="display:none;">🎮 Turno del Retado</button>
         <button class="mini-btn visited-on" id="duelShareScoreBtn" onclick="Game.shareDuelResult()">📤 Compartir resultado</button>
         <button class="mini-btn" id="duelRematchBtn" onclick="Game.rematchDuel()">🔄 Revancha</button>
         <button class="mini-btn" id="duelHomeBtn" onclick="Game.quit()">🏠 Inicio</button>
@@ -120,13 +164,13 @@
     </div>
   </section>
 
-  <!-- PESTAÑA 2: EXPLORAR (MAPA + PASAPORTE + CIUDADES) -->
+  <!-- PESTAÑA 2: EXPLORAR (ATLAS + PASAPORTE + CIUDADES GEOCODIFICADAS) -->
   <section id="tab-explore" class="tab-panel">
     <div class="diorama-banner">
-      <img src="assets/banner.jpg" alt="Pasaporte TerraQuest" onerror="this.style.display='none'" />
+      <img src="assets/banner.jpg" alt="Pasaporte TerraQuest" />
       <div class="diorama-overlay">
         <div class="diorama-title" id="passportBannerTitle">🛂 Pasaporte & Atlas Mundial</div>
-        <p class="diorama-sub" id="passportBannerSub">Haz zoom en cualquier país para ver y marcar tus ciudades visitadas.</p>
+        <p class="diorama-sub" id="passportBannerSub">Haz zoom en cualquier país (incluida Groenlandia) y añade ciudades reales.</p>
       </div>
     </div>
 
@@ -145,7 +189,7 @@
       </div>
     </div>
 
-    <input type="search" id="searchInput" class="search-bar" placeholder="🔍 Buscar país o ciudad..." oninput="Explore.renderList()" />
+    <input type="search" id="searchInput" class="search-bar" placeholder="🔍 Buscar país, capital o ciudad..." oninput="Explore.renderList()" />
 
     <div class="filter-row">
       <button class="mini-btn visited-on" id="flt-all" onclick="Explore.setFilter('all')">Todos</button>
@@ -157,121 +201,260 @@
     <div id="countryList"></div>
   </section>
 
-  <!-- PESTAÑA 3: FAMILIA -->
+  <!-- PESTAÑA 3: FAMILIA (RANKING CON FLECHAS, DUELOS POR USUARIO, EQUIPOS, TORNEOS Y ADMIN) -->
   <section id="tab-family" class="tab-panel">
     <div class="card" style="display:flex; align-items:center; gap:12px;">
-      <img src="assets/globe.jpg" alt="TerraQuest Globe"
-           style="width:68px; height:68px; border-radius:16px; object-fit:cover; border:2px solid var(--border);"
-           onerror="this.style.display='none'" />
-      <div>
+      <img src="assets/globe.jpg" alt="TerraQuest Globe" class="family-globe-thumb" />
+      <div style="flex:1;">
         <h3 style="margin:0 0 4px;" id="familyLeagueTitle">🏆 Liga Familiar TerraQuest</h3>
-        <div style="font-size:0.84rem; color:var(--muted);" id="familyLeagueSub">Compite por descubrir países, coleccionar ciudades y ganar XP.</div>
+        <div style="font-size:0.84rem; color:var(--muted);" id="familyLeagueSub">Clasificación en vivo, duelos directos, equipos y torneos.</div>
       </div>
+      <button class="mini-btn visited-on" id="openAdminBtn" style="display:none;" onclick="UI.openAdminModal()">
+        ⚙️ Admin
+      </button>
     </div>
 
+    <!-- Ranking con Flechas de Subida/Bajada -->
     <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong id="rankingHeading">📊 Clasificación Individual</strong>
+        <button class="mini-btn" id="addProfileOpenBtn" onclick="UI.openProfileModal()">+ Jugador</button>
+      </div>
       <div id="leaderboardList"></div>
-      <button class="mini-btn" id="addProfileOpenBtn" style="margin-top:10px; width:100%;" onclick="UI.openProfileModal()">+ Añadir Perfil Familiar</button>
     </div>
 
-    <details class="card" open>
-      <summary style="font-weight:800; cursor:pointer;" id="duelSummaryTitle">⚔️ Reto Rápido / Duelo</summary>
-      <p style="font-size:0.86rem; color:var(--muted); margin:8px 0;" id="duelDesc">
-        Crea un reto de 5 países y compártelo por WhatsApp para competir con la misma partida.
+    <!-- Duelos por Nombre de Usuario -->
+    <div class="card">
+      <strong id="duelSummaryTitle">⚔️ Duelo Directo por Usuario</strong>
+      <p style="font-size:0.84rem; color:var(--muted); margin:6px 0 10px;" id="duelDesc">
+        Elige un rival de la familia para competir en la misma ronda de 5 países o comparte el enlace.
       </p>
-      <button class="mini-btn" id="shareDuelBtn" onclick="App.shareDuel()">📤 Copiar enlace de duelo</button>
-    </details>
-
-    <details class="card">
-      <summary style="font-weight:800; cursor:pointer;" id="backupSummaryTitle">⚙️ Copia de Seguridad y Ajustes</summary>
-      <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="mini-btn" id="exportJsonBtn" onclick="App.exportBackup()">💾 Exportar progreso (JSON)</button>
-        <button class="mini-btn" id="importJsonBtn" onclick="App.importBackup()">📥 Importar progreso</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <select id="duelOpponentSelect" class="search-bar" style="margin:0; flex:1; min-width:140px;"></select>
+        <button class="mini-btn visited-on" id="startUserDuelBtn" onclick="App.startUserDuel()">⚔️ Retar ahora</button>
+        <button class="mini-btn" id="shareDuelBtn" onclick="App.shareDuel()">📤 Enlace</button>
       </div>
-    </details>
+    </div>
+
+    <!-- Equipos Familiares -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong id="teamsHeading">🛡️ Equipos Familiares</strong>
+        <button class="mini-btn" onclick="UI.toggleTeamForm()">+ Crear Equipo</button>
+      </div>
+      <div id="teamCreateBox" style="display:none; background:var(--surface-soft); padding:10px; border-radius:14px; margin-bottom:10px;">
+        <input type="text" id="newTeamName" class="search-bar" placeholder="Nombre del equipo (ej. Los Aventureros)" />
+        <div id="teamMembersCheckboxes" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;"></div>
+        <button class="mini-btn visited-on" onclick="App.createTeam()">Guardar Equipo</button>
+      </div>
+      <div id="teamsList"></div>
+    </div>
+
+    <!-- Torneos Editables -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong id="tournamentsHeading">🏟️ Torneos Familiares</strong>
+        <button class="mini-btn" onclick="UI.openTournamentModal()">+ Nuevo Torneo</button>
+      </div>
+      <div id="tournamentsList"></div>
+    </div>
   </section>
 </main>
 
+<!-- Barra Inferior con Iconos Temáticos -->
 <nav class="bottom-nav">
   <button class="nav-btn active" id="nav-play" onclick="UI.showTab('play')">
-    <span class="nav-icon">🎮</span>
+    <span class="t-icon ti-game nav-sprite"></span>
     <span id="lbl-play">Jugar</span>
   </button>
   <button class="nav-btn" id="nav-explore" onclick="UI.showTab('explore')">
-    <span class="nav-icon">🌍</span>
+    <span class="t-icon ti-globe nav-sprite"></span>
     <span id="lbl-explore">Explorar</span>
   </button>
   <button class="nav-btn" id="nav-family" onclick="UI.showTab('family')">
-    <span class="nav-icon">🏆</span>
+    <span class="t-icon ti-trophy nav-sprite"></span>
     <span id="lbl-family">Familia</span>
   </button>
 </nav>
 
-<!-- Modal Mini-Tutorial Interactivo -->
-<div class="modal-backdrop" id="tutorialModal" onclick="if(event.target===this) UI.closeTutorial()">
-  <div class="modal-card tutorial-card pop-in">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <span class="tut-badge" id="tutStepBadge">Paso 1 de 4</span>
-      <button class="mini-btn" id="tutSkipBtn" onclick="UI.closeTutorial()">Saltar ✕</button>
-    </div>
-
-    <div class="tut-hero">
-      <img src="assets/geobit.jpg" alt="Geo-Bit" class="tut-avatar float-slow" onerror="this.style.display='none'" />
-      <div class="tut-visual" id="tutVisualIcon">🌍</div>
-    </div>
-
-    <h3 id="tutTitle" style="margin:8px 0 6px; text-align:center;">¡Bienvenido a TerraQuest!</h3>
-    <p id="tutBody" style="color:var(--muted); font-size:0.92rem; line-height:1.45; text-align:center; margin:0 0 14px;"></p>
-
-    <div class="tut-dots" id="tutDots"></div>
-
-    <div style="display:flex; justify-content:space-between; gap:8px; margin-top:14px;">
-      <button class="mini-btn" id="tutPrevBtn" onclick="UI.prevTutorialStep()">← Anterior</button>
-      <button class="mini-btn visited-on" id="tutNextBtn" onclick="UI.nextTutorialStep()" style="flex:1;">Siguiente →</button>
+<!-- MODAL: SELECTOR DE ESTILO VISUAL -->
+<div class="modal-backdrop" id="themeModal" onclick="if(event.target===this) UI.closeModal('themeModal')">
+  <div class="modal-card pop-in">
+    <h3 style="margin-top:0;">🎨 Estilo Visual de TerraQuest</h3>
+    <p style="font-size:0.85rem; color:var(--muted); margin-top:0;">
+      Cambia al instante todos los iconos, recuadros, relieves y transiciones de la aplicación.
+    </p>
+    <div class="theme-grid" id="themeSelectorGrid"></div>
+    <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+      <button class="mini-btn visited-on" onclick="UI.closeModal('themeModal')">Listo</button>
     </div>
   </div>
 </div>
 
-<!-- Modal Perfil -->
+<!-- MODAL: TRAYECTORIA, INSIGNIAS Y PERSONALIZACIÓN -->
+<div class="modal-backdrop" id="trajectoryModal" onclick="if(event.target===this) UI.closeModal('trajectoryModal')">
+  <div class="modal-card pop-in">
+    <h3 style="margin-top:0;" id="trajModalTitle">🏅 Trayectoria e Insignias</h3>
+    <div style="font-weight:800; font-size:0.88rem; margin-bottom:6px;">🎖️ Insignias Desbloqueables</div>
+    <div class="badges-grid" id="badgesGrid"></div>
+
+    <div style="font-weight:800; font-size:0.88rem; margin:12px 0 6px;">🖼️ Marcos de Avatar (Personalización)</div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;" id="framePickerRow"></div>
+
+    <div style="font-weight:800; font-size:0.88rem; margin:12px 0 6px;">📜 Línea de Trayectoria</div>
+    <div class="trajectory-timeline" id="trajectoryTimeline"></div>
+
+    <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+      <button class="mini-btn visited-on" onclick="UI.closeModal('trajectoryModal')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PERFILES CON CONTRASEÑA Y 24 ICONOS -->
 <div class="modal-backdrop" id="profileModal" onclick="if(event.target===this) UI.closeModal('profileModal')">
   <div class="modal-card pop-in">
-    <h3 id="profileModalTitle" style="margin-top:0;">👤 Perfiles de Explorador</h3>
+    <h3 id="profileModalTitle" style="margin-top:0;">👤 Jugadores y Acceso Seguro</h3>
     <div id="profileList" style="margin-bottom:12px;"></div>
     <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
-    <div id="newProfileHeading" style="font-weight:800; margin-bottom:6px;">Nuevo perfil (1 toque)</div>
-    <input type="text" id="newProfileName" class="search-bar" placeholder="Nombre (ej. Marco, Jaime...)" />
-    <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;" id="avatarPicker">
-      <button type="button" class="mini-btn visited-on" onclick="UI.pickAvatar(this, 'GEOBIT')">🤖 Geo-Bit</button>
-      <button type="button" class="mini-btn" onclick="UI.pickAvatar(this, '🧭')">🧭</button>
-      <button type="button" class="mini-btn" onclick="UI.pickAvatar(this, '🚀')">🚀</button>
-      <button type="button" class="mini-btn" onclick="UI.pickAvatar(this, '🦊')">🦊</button>
-      <button type="button" class="mini-btn" onclick="UI.pickAvatar(this, '🦖')">🦖</button>
-      <button type="button" class="mini-btn" onclick="UI.pickAvatar(this, '🦉')">🦉</button>
-    </div>
-    <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; margin-bottom:12px;">
+    <div id="newProfileHeading" style="font-weight:800; margin-bottom:6px;">Crear nuevo jugador</div>
+    <input type="text" id="newProfileName" class="search-bar" placeholder="Nombre de usuario..." />
+    <input type="password" id="newProfilePass" class="search-bar" placeholder="Contraseña del jugador (obligatoria)..." />
+    <div style="font-size:0.8rem; color:var(--muted); margin-bottom:6px;">Elige tu icono (Claymation o Explorador):</div>
+    <div class="avatar-picker-grid" id="avatarPicker"></div>
+    <label style="display:flex; align-items:center; gap:8px; font-size:0.86rem; margin:10px 0 12px;">
       <input type="checkbox" id="newProfileKid" />
-      <span id="newProfileKidLabel">Modo infantil (&lt;12 años, preguntas adaptadas)</span>
+      <span id="newProfileKidLabel">Modo infantil (&lt;12 años, catálogo esencial)</span>
     </label>
     <div style="display:flex; gap:8px; justify-content:flex-end;">
       <button class="mini-btn" id="profileCloseBtn" onclick="UI.closeModal('profileModal')">Cerrar</button>
-      <button class="mini-btn visited-on" id="profileSaveBtn" onclick="App.createProfile()">Guardar perfil</button>
+      <button class="mini-btn visited-on" id="profileSaveBtn" onclick="App.createProfile()">Crear jugador</button>
     </div>
   </div>
 </div>
 
-<!-- Modal Ciudades Visitadas -->
+<!-- MODAL: CIUDADES VISITADAS (GEOCODIFICACIÓN REAL + BORRADO) -->
 <div class="modal-backdrop" id="cityModal" onclick="if(event.target===this) UI.closeModal('cityModal')">
   <div class="modal-card pop-in">
     <h3 id="cityModalTitle" style="margin-top:0;">📍 Ciudades visitadas</h3>
     <div id="cityModalSuggested" style="margin-bottom:10px;"></div>
-    <div style="display:flex; gap:6px; margin-bottom:10px;">
-      <input type="text" id="customCityInput" class="search-bar" style="margin:0;" placeholder="Añadir otra ciudad..."
+    <div style="display:flex; gap:6px; margin-bottom:6px;">
+      <input type="text" id="customCityInput" class="search-bar" style="margin:0;" placeholder="Ej. Rockledge, FL o Sevilla..."
              onkeydown="if(event.key==='Enter') Explore.addCustomCity()" />
       <button class="mini-btn visited-on" id="cityAddBtn" onclick="Explore.addCustomCity()">Añadir</button>
     </div>
+    <div id="cityGeocodeStatus" style="font-size:0.78rem; color:var(--muted); min-height:18px; margin-bottom:8px;"></div>
     <div id="cityModalCurrent" class="city-chips" style="margin-bottom:12px;"></div>
     <div style="display:flex; justify-content:flex-end;">
       <button class="mini-btn" id="cityDoneBtn" onclick="UI.closeModal('cityModal')">Listo</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CREAR / EDITAR TORNEO -->
+<div class="modal-backdrop" id="tournamentModal" onclick="if(event.target===this) UI.closeModal('tournamentModal')">
+  <div class="modal-card pop-in">
+    <h3 style="margin-top:0;" id="tourneyModalTitle">🏟️ Configurar Torneo</h3>
+    <input type="hidden" id="editTourneyId" value="" />
+    <label style="font-size:0.82rem; font-weight:700;">Nombre del torneo</label>
+    <input type="text" id="tourneyNameInput" class="search-bar" placeholder="Ej. Copa Mundial Familia 2026" />
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+      <div>
+        <label style="font-size:0.82rem; font-weight:700;">Modo de juego</label>
+        <select id="tourneyModeSelect" class="search-bar" style="margin:4px 0 0;">
+          <option value="classic">🌍 Clásico</option>
+          <option value="flags">🚩 Banderas</option>
+          <option value="capitals">🏛️ Capitales</option>
+          <option value="silhouette">🗺️ Siluetas</option>
+          <option value="survival">❤️ 3 Vidas</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:0.82rem; font-weight:700;">Preguntas / Ronda</label>
+        <select id="tourneyRoundsSelect" class="search-bar" style="margin:4px 0 0;">
+          <option value="5">5 países</option>
+          <option value="8" selected>8 países</option>
+          <option value="12">12 países</option>
+        </select>
+      </div>
+    </div>
+
+    <label style="font-size:0.82rem; font-weight:700;">Participantes (Jugadores o Equipos)</label>
+    <div id="tourneyParticipantsList" style="display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 12px;"></div>
+
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button class="mini-btn" onclick="UI.closeModal('tournamentModal')">Cancelar</button>
+      <button class="mini-btn visited-on" onclick="App.saveTournament()">Guardar Torneo</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PANEL DE ADMINISTRACIÓN (SOLO NWAPS / QWERTY) -->
+<div class="modal-backdrop" id="adminModal" onclick="if(event.target===this) UI.closeModal('adminModal')">
+  <div class="modal-card pop-in">
+    <h3 style="margin-top:0;">⚙️ Administración (Nwaps)</h3>
+    <div style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;">
+      Control maestro de copias de seguridad, estilo por defecto y parámetros de partida.
+    </div>
+
+    <div class="admin-section">
+      <strong>🎨 Estilo visual global por defecto</strong>
+      <select id="adminDefaultTheme" class="search-bar" style="margin-top:6px;" onchange="App.setTheme(this.value)">
+        <option value="clay">🏺 Claymation Artesanal</option>
+        <option value="cartoon">🎨 Cartoon</option>
+        <option value="neon">⚡ Neón Cyberpunk</option>
+        <option value="crazy">🤪 Crazy Pop</option>
+        <option value="bold">🖊️ Bold Lines</option>
+      </select>
+    </div>
+
+    <div class="admin-section">
+      <strong>🎮 Parámetros de partida</strong>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;">
+        <div>
+          <label style="font-size:0.78rem;">XP por acierto</label>
+          <input type="number" id="adminXpPerHit" class="search-bar" value="15" min="5" max="100" />
+        </div>
+        <div>
+          <label style="font-size:0.78rem;">Preguntas por ronda</label>
+          <input type="number" id="adminQuestionsPerRound" class="search-bar" value="8" min="3" max="20" />
+        </div>
+      </div>
+      <button class="mini-btn visited-on" onclick="App.saveAdminSettings()">Aplicar parámetros</button>
+    </div>
+
+    <div class="admin-section">
+      <strong>💾 Copias de Seguridad y Mantenimiento</strong>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+        <button class="mini-btn" onclick="App.exportBackup()">💾 Exportar JSON</button>
+        <button class="mini-btn" onclick="App.importBackup()">📥 Importar JSON</button>
+        <button class="mini-btn" style="color:#dc2626;" onclick="App.adminResetRankings()">🔄 Reiniciar XP y Rachas</button>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; margin-top:12px;">
+      <button class="mini-btn visited-on" onclick="UI.closeModal('adminModal')">Cerrar Admin</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: TUTORIAL (SOLO ACCESIBLE DESDE BOTÓN ?) -->
+<div class="modal-backdrop" id="tutorialModal" onclick="if(event.target===this) UI.closeModal('tutorialModal')">
+  <div class="modal-card tutorial-card pop-in">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <span class="tut-badge" id="tutStepBadge">Paso 1 de 4</span>
+      <button class="mini-btn" onclick="UI.closeModal('tutorialModal')">✕</button>
+    </div>
+    <div class="tut-hero">
+      <img src="assets/geobit.jpg" alt="Geo-Bit" class="tut-avatar" />
+      <div class="tut-visual" id="tutVisualIcon">🌍</div>
+    </div>
+    <h3 id="tutTitle" style="margin:8px 0 6px; text-align:center;">¡Bienvenido a TerraQuest!</h3>
+    <p id="tutBody" style="color:var(--muted); font-size:0.9rem; line-height:1.45; text-align:center; margin:0 0 14px;"></p>
+    <div class="tut-dots" id="tutDots"></div>
+    <div style="display:flex; justify-content:space-between; gap:8px; margin-top:14px;">
+      <button class="mini-btn" id="tutPrevBtn" onclick="UI.prevTutorialStep()">← Anterior</button>
+      <button class="mini-btn visited-on" id="tutNextBtn" onclick="UI.nextTutorialStep()" style="flex:1;">Siguiente →</button>
     </div>
   </div>
 </div>

@@ -1,37 +1,175 @@
-/* Lógica Principal v8: Persistencia protegida, Catálogo infantil real, Duelos deterministas, Supervivencia diferenciada, Borrado de perfiles y Postal bilingüe */
+/* ==========================================================================
+   TERRAQUEST v14 — LÓGICA PRINCIPAL COMPLETA
+   - 195 estados + Groenlandia vinculada a Dinamarca (DNK)
+   - Geocodificación real de ciudades (Nominatim/OSM) + borrado de ciudades
+   - Globo 3D esférico 1:1 sin deformaciones
+   - Geo-Bit articulado y conversacional con datos curiosos geográficos
+   - Lectura pausada al fallar (4.2s o botón Siguiente)
+   - Perfiles con contraseña + cuenta Admin Nwaps (clave qwerty)
+   - Trayectoria del jugador, 12 insignias, marcos y 5 temas visuales
+   - Ranking familiar con flechas de subida/bajada, duelos por usuario, equipos y torneos
+   ========================================================================== */
+
+const THEMES = [
+  { id: "clay",    name: "Claymation", short: "Clay",    desc: "Plastilina artesanal con relieves cálidos" },
+  { id: "cartoon", name: "Cartoon",    short: "Cartoon", desc: "Animación clásica con curvas expresivas" },
+  { id: "neon",    name: "Neón",       short: "Neón",    desc: "Modo oscuro luminoso cyberpunk" },
+  { id: "crazy",   name: "Crazy",      short: "Crazy",   desc: "Cómic surrealista y colores pop" },
+  { id: "bold",    name: "Bold Lines", short: "Bold",    desc: "Trazos negros gruesos y sombras sólidas" }
+];
+
+const AVATAR_OPTIONS = [
+  { id: "c0", type: "clay", label: "Geo-Bit" },
+  { id: "c1", type: "clay", label: "Explorador" },
+  { id: "c2", type: "clay", label: "Zorro" },
+  { id: "c3", type: "clay", label: "Dino" },
+  { id: "c4", type: "clay", label: "Búho" },
+  { id: "c5", type: "clay", label: "Astronauta" },
+  { id: "c6", type: "clay", label: "Tortuga" },
+  { id: "c7", type: "clay", label: "León" },
+  { id: "c8", type: "clay", label: "Koala" },
+  { id: "🧭", type: "emoji", label: "Brújula" },
+  { id: "🚀", type: "emoji", label: "Cohete" },
+  { id: "✈️", type: "emoji", label: "Avión" },
+  { id: "🏔️", type: "emoji", label: "Montaña" },
+  { id: "🌋", type: "emoji", label: "Volcán" },
+  { id: "🐉", type: "emoji", label: "Dragón" },
+  { id: "🦄", type: "emoji", label: "Unicornio" },
+  { id: "🐙", type: "emoji", label: "Pulpo" },
+  { id: "🐧", type: "emoji", label: "Pingüino" },
+  { id: "🦈", type: "emoji", label: "Tiburón" },
+  { id: "👑", type: "emoji", label: "Corona" },
+  { id: "⚡", type: "emoji", label: "Rayo" },
+  { id: "🎯", type: "emoji", label: "Diana" },
+  { id: "🛸", type: "emoji", label: "OVNI" },
+  { id: "🏴‍☠️", type: "emoji", label: "Pirata" }
+];
+
+const BADGE_DEFS = [
+  { id: "first_step",  sprite: "bg-0", es: "Primer Rumbo",       en: "First Bearing",    check: p => p.xp >= 15 },
+  { id: "traveler_5",  sprite: "bg-1", es: "5 Países",           en: "5 Countries",      check: p => p.visited.length >= 5 },
+  { id: "traveler_15", sprite: "bg-2", es: "Pasaporte Activo",   en: "Active Passport",  check: p => p.visited.length >= 15 },
+  { id: "city_pin_5",  sprite: "bg-3", es: "5 Ciudades",         en: "5 Cities Pinned",  check: p => Object.values(p.cities || {}).reduce((a, b) => a + b.length, 0) >= 5 },
+  { id: "streak_5",    sprite: "bg-6", es: "Racha x5",           en: "5x Streak",        check: p => (p.bestStreak || p.streak) >= 5 },
+  { id: "streak_10",   sprite: "bg-8", es: "Mente Brillante",    en: "Brilliant Mind",   check: p => (p.bestStreak || p.streak) >= 10 },
+  { id: "duelist",     sprite: "bg-7", es: "Duelista Familiar",  en: "Family Duelist",   check: p => (p.duelWins || 0) >= 1 },
+  { id: "xp_300",      sprite: "bg-4", es: "Explorador Experto", en: "Expert Explorer",  check: p => p.xp >= 300 },
+  { id: "xp_1000",     sprite: "bg-5", es: "Leyenda del Atlas",  en: "Atlas Legend",     check: p => p.xp >= 1000 }
+];
+
+const FRAME_DEFS = [
+  { id: "default", es: "Terracota",  en: "Terracotta", minXp: 0 },
+  { id: "emerald", es: "Esmeralda",  en: "Emerald",    minXp: 100 },
+  { id: "neon",    es: "Ciber-Neón", en: "Cyber-Neon", minXp: 250 },
+  { id: "gold",    es: "Oro Real",   en: "Royal Gold", minXp: 500 }
+];
+
+// Curiosidades geográficas verificadas para países destacados y respaldo dinámico para los 195
+const FUN_FACTS = {
+  ESP: { es: "España cuenta con más de 49 sitios Patrimonio de la Humanidad y es el mayor productor mundial de aceite de oliva.", en: "Spain has over 49 UNESCO World Heritage sites and is the world's largest producer of olive oil." },
+  FRA: { es: "Francia es el país más visitado del mundo y abarca 12 husos horarios distintos gracias a sus territorios de ultramar.", en: "France is the world's most visited country and spans 12 time zones due to its overseas territories." },
+  ITA: { es: "Italia alberga dos estados independientes en su interior (Ciudad del Vaticano y San Marino) y tiene más de 1.500 lagos.", en: "Italy encloses two independent microstates (Vatican City and San Marino) and has over 1,500 lakes." },
+  DEU: { es: "Alemania tiene más de 20.000 castillos y comparte frontera con nueve países europeos.", en: "Germany has over 20,000 castles and shares borders with nine European neighbors." },
+  GBR: { es: "El metro de Londres, inaugurado en 1863, es el sistema ferroviario subterráneo más antiguo del mundo.", en: "The London Underground, opened in 1863, is the oldest subterranean railway network in the world." },
+  PRT: { es: "Portugal posee el puente más largo de Europa occidental (Vasco da Gama, 17,2 km) y es el primer productor mundial de corcho.", en: "Portugal is home to the Vasco da Gama Bridge (17.2 km) and produces half of the world's cork." },
+  NOR: { es: "La costa de Noruega, contando sus miles de fiordos e islas, supera los 100.000 kilómetros de longitud.", en: "Including its thousands of fjords and islands, Norway's coastline stretches over 100,000 kilometers." },
+  DNK: { es: "El Reino de Dinamarca incluye también Groenlandia, la isla más grande del mundo (que no es un continente).", en: "The Kingdom of Denmark also includes Greenland, the world's largest non-continental island." },
+  USA: { es: "Estados Unidos tiene 63 parques nacionales protegidos y el sistema fluvial Misisipi-Misuri es el cuarto más largo del planeta.", en: "The United States protects 63 national parks and the Mississippi-Missouri river system is the fourth longest on Earth." },
+  JPN: { es: "Japón está formado por más de 14.000 islas y sus trenes bala Shinkansen tienen un retraso medio inferior a un minuto.", en: "Japan consists of over 14,000 islands and its Shinkansen bullet trains average under a minute of delay." },
+  BRA: { es: "Brasil alberga alrededor del 60% de la selva amazónica y comparte frontera con casi todos los países de Sudamérica.", en: "Brazil contains roughly 60% of the Amazon rainforest and borders almost every country in South America." },
+  EGY: { es: "La Gran Pirámide de Guiza fue la estructura construida por el ser humano más alta del mundo durante más de 3.800 años.", en: "The Great Pyramid of Giza was the tallest human-made structure on Earth for over 3,800 years." },
+  AUS: { es: "Australia es el único país que ocupa todo un continente y alberga la Gran Barrera de Coral, visible desde el espacio.", en: "Australia is the only nation governing an entire continent and is home to the Great Barrier Reef." },
+  CRI: { es: "Costa Rica concentra cerca del 5% de la biodiversidad mundial en apenas el 0,03% de la superficie terrestre.", en: "Costa Rica holds nearly 5% of Earth's biodiversity despite covering just 0.03% of the planet's land area." },
+  TUR: { es: "Estambul, en Turquía, es la única gran metrópoli del mundo situada entre dos continentes: Europa y Asia.", en: "Istanbul in Turkey is the world's only major metropolis straddling two continents: Europe and Asia." }
+};
+
+function getCountryFunFact(country, lang) {
+  if (FUN_FACTS[country.iso]) return FUN_FACTS[country.iso][lang];
+  const cap = lang === "es" ? country.capEs : country.capEn;
+  const contMap = {
+    Europe: lang === "es" ? "Europa" : "Europe",
+    Americas: lang === "es" ? "América" : "the Americas",
+    Asia: "Asia",
+    Africa: lang === "es" ? "África" : "Africa",
+    Oceania: lang === "es" ? "Oceanía" : "Oceania"
+  };
+  const contName = contMap[country.cont] || country.cont;
+  const hemLat = country.lat >= 0 ? (lang === "es" ? "hemisferio norte" : "Northern Hemisphere") : (lang === "es" ? "hemisferio sur" : "Southern Hemisphere");
+  return lang === "es"
+    ? `${country.es} está situado en ${contName} (${hemLat}), su capital es ${cap} y sus coordenadas centrales son ${country.lat.toFixed(1)}°, ${country.lon.toFixed(1)}°.`
+    : `${country.en} is located in ${contName} (${hemLat}), its capital is ${cap}, and its central coordinates are ${country.lat.toFixed(1)}°, ${country.lon.toFixed(1)}°.`;
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
 const Storage = {
-  KEY: "terraquest_v8_state",
-  warnedQuota: false,
+  KEY: "terraquest_v14_state",
   normalizeProfile(p, idx) {
+    const isNwaps = p && String(p.name).toLowerCase() === "nwaps";
     return {
       id: p && p.id ? String(p.id) : `p_${idx}_${Date.now()}`,
       name: p && p.name ? String(p.name) : `Explorador ${idx + 1}`,
-      avatar: p && p.avatar ? String(p.avatar) : "GEOBIT",
+      password: p && typeof p.password === "string" ? p.password : (isNwaps ? "qwerty" : "1234"),
+      avatar: p && p.avatar ? String(p.avatar) : (isNwaps ? "c0" : "c1"),
+      frame: p && p.frame ? String(p.frame) : "default",
       isKid: Boolean(p && p.isKid),
       xp: Number.isFinite(Number(p && p.xp)) ? Number(p.xp) : 0,
       streak: Number.isFinite(Number(p && p.streak)) ? Number(p.streak) : 0,
+      bestStreak: Number.isFinite(Number(p && p.bestStreak)) ? Number(p.bestStreak) : 0,
+      duelWins: Number.isFinite(Number(p && p.duelWins)) ? Number(p.duelWins) : 0,
+      lastRank: Number.isFinite(Number(p && p.lastRank)) ? Number(p.lastRank) : idx + 1,
       visited: Array.isArray(p && p.visited) ? p.visited.filter(x => typeof x === "string") : [],
       wish: Array.isArray(p && p.wish) ? p.wish.filter(x => typeof x === "string") : [],
       cities: p && typeof p.cities === "object" && p.cities !== null && !Array.isArray(p.cities) ? p.cities : {},
-      mistakes: Array.isArray(p && p.mistakes) ? p.mistakes.filter(x => typeof x === "string") : []
+      mistakes: Array.isArray(p && p.mistakes) ? p.mistakes.filter(x => typeof x === "string") : [],
+      history: Array.isArray(p && p.history) ? p.history : []
     };
   },
   normalizeState(raw) {
-    const profiles = (raw && Array.isArray(raw.profiles) && raw.profiles.length)
+    let profiles = (raw && Array.isArray(raw.profiles) && raw.profiles.length)
       ? raw.profiles.map((p, idx) => this.normalizeProfile(p, idx))
-      : [this.normalizeProfile({ id: "p1", name: "Explorador", avatar: "GEOBIT", visited: ["ESP"], wish: ["JPN"], cities: { ESP: [{ name: "Madrid", lat: 40.4168, lon: -3.7038 }] } }, 0)];
+      : [
+          this.normalizeProfile({
+            id: "p_nwaps",
+            name: "Nwaps",
+            password: "qwerty",
+            avatar: "c0",
+            visited: ["ESP"],
+            wish: ["JPN"],
+            cities: { ESP: [{ name: "Madrid", lat: 40.4168, lon: -3.7038 }] },
+            history: [{ date: "Inicio", text: "Cuenta Administradora Nwaps iniciada" }]
+          }, 0)
+        ];
+
+    // Garantizar que Nwaps existe y conserva su clave qwerty por defecto si no tiene otra
+    if (!profiles.some(p => p.name.toLowerCase() === "nwaps")) {
+      profiles.unshift(this.normalizeProfile({
+        id: "p_nwaps",
+        name: "Nwaps",
+        password: "qwerty",
+        avatar: "c0",
+        history: [{ date: "Inicio", text: "Cuenta Administradora Nwaps creada" }]
+      }, 0));
+    }
+
     const activeId = profiles.some(p => p.id === (raw && raw.activeId)) ? raw.activeId : profiles[0].id;
     return {
       lang: raw && raw.lang === "en" ? "en" : "es",
+      theme: raw && THEMES.some(t => t.id === raw.theme) ? raw.theme : "clay",
       catalogAll: Boolean(raw && raw.catalogAll),
-      tutorialSeen: Boolean(raw && raw.tutorialSeen),
+      xpPerHit: raw && Number(raw.xpPerHit) >= 5 ? Number(raw.xpPerHit) : 15,
+      questionsPerRound: raw && Number(raw.questionsPerRound) >= 3 ? Number(raw.questionsPerRound) : 8,
       activeId,
-      profiles
+      profiles,
+      teams: Array.isArray(raw && raw.teams) ? raw.teams : [],
+      tournaments: Array.isArray(raw && raw.tournaments) ? raw.tournaments : []
     };
   },
   load() {
     try {
-      const raw = localStorage.getItem(this.KEY) || localStorage.getItem("terraquest_v7_state") || localStorage.getItem("terraquest_v5_state");
+      const raw = localStorage.getItem(this.KEY) || localStorage.getItem("terraquest_v8_state");
       if (raw) return this.normalizeState(JSON.parse(raw));
     } catch (e) {}
     return this.normalizeState(null);
@@ -39,152 +177,90 @@ const Storage = {
   save(state) {
     try {
       localStorage.setItem(this.KEY, JSON.stringify(state));
-    } catch (e) {
-      if (!this.warnedQuota) {
-        this.warnedQuota = true;
-        alert(state.lang === "en"
-          ? "Warning: Browser storage is full or restricted. Your progress might not persist after closing."
-          : "Aviso: El almacenamiento del navegador está lleno o restringido. Es posible que el progreso no se guarde al cerrar.");
-      }
-    }
+    } catch (e) {}
   }
 };
 
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-}
+/* ==========================================================================
+   GEO-BIT: TUTOR VIVO Y CONVERSACIONAL
+   ========================================================================== */
+const GeoBit = {
+  timer: null,
+  tipIndex: 0,
 
-const I18N = {
-  es: {
-    play: "Jugar",
-    explore: "Explorar",
-    family: "Familia",
-    startBtn: "🚀 ¡JUGAR AHORA!",
-    globeHint: "👆 Arrastra para girar · Toca un país",
-    countriesWord: "países",
-    passportTitle: "🛂 Pasaporte & Atlas Mundial",
-    passportSub: "Haz zoom en cualquier país para ver y marcar tus ciudades visitadas.",
-    searchPh: "🔍 Buscar país o ciudad...",
-    fltAll: "Todos",
-    fltVisited: "✈️ Visitados",
-    fltWish: "⭐ Deseados",
-    postcard: "🖼️ Postal PNG",
-    worldView: "🌍 Vista Mundial",
-    addCityQuick: "+ 📍 Ciudad",
-    leagueTitle: "🏆 Liga Familiar TerraQuest",
-    leagueSub: "Compite por descubrir países, coleccionar ciudades y ganar XP.",
-    addProfile: "+ Añadir Perfil Familiar",
-    duelTitle: "⚔️ Reto Rápido / Duelo",
-    duelDesc: "Crea un reto de 5 países y compártelo por WhatsApp para competir con la misma partida.",
-    shareDuel: "📤 Copiar enlace de duelo",
-    backupTitle: "⚙️ Copia de Seguridad y Ajustes",
-    exportJson: "💾 Exportar progreso (JSON)",
-    importJson: "📥 Importar progreso",
-    quitQuiz: "✕ Salir",
-    scopeEss: "📚 Catálogo: Esenciales",
-    scopeAll: "📚 Catálogo: Completo",
-    scopeKidLocked: "👶 Modo Infantil (Esenciales)",
-    practice: "🎯 Practicar",
-    visited: "✈️ Visitado",
-    wish: "⭐ Desear",
-    cities: "📍 Ciudades",
-    zoom: "🗺️ Zoom",
-    profModalTitle: "👤 Perfiles de Explorador",
-    newProfHeading: "Nuevo perfil (1 toque)",
-    newProfNamePh: "Nombre (ej. Marco, Jaime...)",
-    newProfKid: "Modo infantil (<12 años, preguntas adaptadas)",
-    close: "Cerrar",
-    saveProf: "Guardar perfil",
-    choose: "Elegir",
-    deleteConfirm: "¿Eliminar este perfil familiar?",
-    customCityPh: "Añadir otra ciudad...",
-    addBtn: "Añadir",
-    doneBtn: "Listo",
-    duelResTitle: "⚔️ Resultado del Duelo",
-    duelShareRes: "📤 Compartir resultado",
-    duelRematch: "🔄 Revancha",
-    duelHome: "🏠 Inicio",
-    gameOver: "💔 ¡Sin vidas! Inténtalo de nuevo",
-    roundComplete: "🎉 ¡Ronda completada!",
-    postcardTitle: "🌍 Pasaporte TerraQuest",
-    postcardEmpty: "Aún no has marcado países visitados. ¡Explora el mapa y marca tu primer destino!",
-    reopenTour: "🧭 Ver guía",
-    tutSkip: "Saltar ✕",
-    tutPrev: "← Anterior",
-    tutNext: "Siguiente →",
-    tutFinish: "¡Empezar a explorar! 🚀",
-    tutStepOf: "Paso {cur} de {tot}"
+  say(text, moodLabel = "🧭 Explorando", anim = null) {
+    const speech = document.getElementById("geobitSpeechText");
+    const mood = document.getElementById("geobitMoodLabel");
+    if (speech) speech.textContent = text;
+    if (mood) mood.textContent = moodLabel;
+    if (anim) this.animate(anim);
   },
-  en: {
-    play: "Play",
-    explore: "Explore",
-    family: "Family",
-    startBtn: "🚀 PLAY NOW!",
-    globeHint: "👆 Drag to spin · Tap a country",
-    countriesWord: "countries",
-    passportTitle: "🛂 Passport & World Atlas",
-    passportSub: "Zoom into any country to view and pin your visited cities.",
-    searchPh: "🔍 Search country or city...",
-    fltAll: "All",
-    fltVisited: "✈️ Visited",
-    fltWish: "⭐ Wishlist",
-    postcard: "🖼️ PNG Postcard",
-    worldView: "🌍 World View",
-    addCityQuick: "+ 📍 City",
-    leagueTitle: "🏆 TerraQuest Family League",
-    leagueSub: "Compete to discover countries, collect cities, and earn XP.",
-    addProfile: "+ Add Family Profile",
-    duelTitle: "⚔️ Quick Challenge / Duel",
-    duelDesc: "Create a 5-country challenge and share the link to play the exact same match.",
-    shareDuel: "📤 Copy duel link",
-    backupTitle: "⚙️ Backup & Settings",
-    exportJson: "💾 Export progress (JSON)",
-    importJson: "📥 Import progress",
-    quitQuiz: "✕ Quit",
-    scopeEss: "📚 Catalog: Essentials",
-    scopeAll: "📚 Catalog: Full",
-    scopeKidLocked: "👶 Kids Mode (Essentials)",
-    practice: "🎯 Practice",
-    visited: "✈️ Visited",
-    wish: "⭐ Wishlist",
-    cities: "📍 Cities",
-    zoom: "🗺️ Zoom",
-    profModalTitle: "👤 Explorer Profiles",
-    newProfHeading: "New profile (1 tap)",
-    newProfNamePh: "Name (e.g. Marco, Jaime...)",
-    newProfKid: "Kids mode (<12 years, adapted questions)",
-    close: "Close",
-    saveProf: "Save profile",
-    choose: "Select",
-    deleteConfirm: "Delete this family profile?",
-    customCityPh: "Add another city...",
-    addBtn: "Add",
-    doneBtn: "Done",
-    duelResTitle: "⚔️ Duel Result",
-    duelShareRes: "📤 Share result",
-    duelRematch: "🔄 Rematch",
-    duelHome: "🏠 Home",
-    gameOver: "💔 Out of lives! Try again",
-    roundComplete: "🎉 Round complete!",
-    postcardTitle: "🌍 TerraQuest Passport",
-    postcardEmpty: "No visited countries marked yet. Explore the map and pin your first trip!",
-    reopenTour: "🧭 View guide",
-    tutSkip: "Skip ✕",
-    tutPrev: "← Previous",
-    tutNext: "Next →",
-    tutFinish: "Start exploring! 🚀",
-    tutStepOf: "Step {cur} of {tot}"
+
+  quizSay(text, anim = null) {
+    const bubble = document.getElementById("quizGeoBitComment");
+    if (bubble) bubble.textContent = text;
+    if (anim) this.animate(anim);
+  },
+
+  animate(type, duration = 850) {
+    const chars = [
+      document.getElementById("geobitHomeChar"),
+      document.getElementById("geobitQuizChar")
+    ].filter(Boolean);
+
+    clearTimeout(this.timer);
+    chars.forEach(el => {
+      el.classList.remove("anim-joy", "anim-sad");
+      void el.offsetWidth;
+      el.classList.add(`anim-${type}`);
+    });
+    this.timer = setTimeout(() => {
+      chars.forEach(el => el.classList.remove("anim-joy", "anim-sad"));
+    }, duration);
+  },
+
+  setDancing(on) {
+    const home = document.getElementById("geobitHomeChar");
+    if (home) home.classList.toggle("anim-dance", Boolean(on));
+  },
+
+  interact() {
+    AudioEngine.playScoreSound(2);
+    const p = App.getActive();
+    const isEs = App.state.lang === "es";
+    const dynamicLines = isEs ? [
+      `¡${p.name}, llevas ${p.visited.length} países en tu pasaporte! ¿A cuál volamos hoy?`,
+      "¿Sabías que Groenlandia aparece conectada a Dinamarca en el Atlas? ¡Tócala para comprobarlo!",
+      "Si escribes una ciudad como 'Rockledge, FL' en Explorar, la busco en el mapa real y pongo su chincheta.",
+      "¡Activa la música arriba! Cada modo de juego tiene su propia melodía de aventura.",
+      (p.mistakes || []).length
+        ? `Tienes ${p.mistakes.length} país(es) pendientes en 'Repasar fallos'. ¡Vamos a conquistarlos!`
+        : "¡Cero fallos pendientes! Estás hecho un auténtico maestro de la geografía."
+    ] : [
+      `${p.name}, you have ${p.visited.length} countries in your passport! Where are we flying today?`,
+      "Did you know Greenland is linked to Denmark in the Atlas? Tap it to see!",
+      "Type any real city like 'Rockledge, FL' in Explore and I'll geocode its exact coordinates!",
+      "Turn on the music at the top! Every game mode has its own RPG adventure theme.",
+      (p.mistakes || []).length
+        ? `You have ${p.mistakes.length} country(ies) in 'Review mistakes'. Let's master them!`
+        : "Zero mistakes pending! You're a true geography master."
+    ];
+    this.tipIndex = (this.tipIndex + 1) % dynamicLines.length;
+    this.say(dynamicLines[this.tipIndex], isEs ? "💡 Dato de Geo-Bit" : "💡 Geo-Bit Tip", "joy");
   }
 };
 
+/* ==========================================================================
+   APP PRINCIPAL
+   ========================================================================== */
 const App = {
   state: Storage.load(),
   worldGeo: null,
   worldFeatures: [],
   bannerImg: null,
 
-  t(key) {
-    return (I18N[this.state.lang] || I18N.es)[key] || key;
+  isAdmin() {
+    return this.getActive().name.toLowerCase() === "nwaps";
   },
 
   getActive() {
@@ -193,9 +269,16 @@ const App = {
 
   getCatalog() {
     const p = this.getActive();
-    // Si el perfil es infantil (<12 años), siempre mantiene el catálogo esencial adaptado
     if (p.isKid) return COUNTRIES.filter(c => c.tier === 1);
     return this.state.catalogAll ? COUNTRIES : COUNTRIES.filter(c => c.tier === 1);
+  },
+
+  logHistory(profile, text) {
+    profile.history = profile.history || [];
+    const now = new Date();
+    const stamp = `${now.toLocaleDateString()} ${now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    profile.history.unshift({ date: stamp, text });
+    if (profile.history.length > 40) profile.history.length = 40;
   },
 
   async init() {
@@ -203,11 +286,12 @@ const App = {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
 
-    this.applyStaticTranslations();
+    this.setTheme(this.state.theme, false);
     this.syncHeader();
     this.renderModeStrip();
     this.updateStatsDrawer();
-    this.renderLeaderboard();
+    this.renderFamilySection();
+    GeoBit.interact();
 
     const img = new Image();
     img.src = "assets/banner.jpg";
@@ -221,119 +305,78 @@ const App = {
         this.worldFeatures = this.worldGeo.features || [];
       }
     } catch (e) {
-      console.warn("Modo offline: usando respaldo visual.");
+      console.warn("Modo offline activo.");
     }
 
     Globe3D.init();
     Explore.init();
-    const isDuelStart = this.checkDuelParam();
-    if (!isDuelStart && !this.state.tutorialSeen) {
-      setTimeout(() => UI.openTutorial(false), 380);
-    }
+    this.checkDuelParam();
   },
 
-  checkDuelParam() {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const duel = params.get("duel");
-      if (!duel) return;
-      const isos = duel.split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
-      const duelCountries = isos.map(iso => COUNTRIES.find(c => c.iso === iso)).filter(Boolean);
-      if (duelCountries.length) {
-        Game.startCustomQueue(duelCountries, true);
-        return true;
-      }
-    } catch (e) {}
-    return false;
+  setTheme(themeId, persist = true) {
+    if (!THEMES.some(t => t.id === themeId)) themeId = "clay";
+    this.state.theme = themeId;
+    document.documentElement.setAttribute("data-theme", themeId);
+    const meta = THEMES.find(t => t.id === themeId);
+    const lbl = document.getElementById("themeShortLabel");
+    if (lbl && meta) lbl.textContent = meta.short;
+    const admSel = document.getElementById("adminDefaultTheme");
+    if (admSel) admSel.value = themeId;
+    if (persist) Storage.save(this.state);
+    UI.renderThemeGrid();
+  },
+
+  renderAvatarNode(av, large = false) {
+    if (av && av.startsWith("c")) {
+      return `<span class="clay-av ${large ? "clay-av-lg" : ""} av-${escapeHtml(av)}"></span>`;
+    }
+    return `<span style="font-size:${large ? "1.4rem" : "1.1rem"};">${escapeHtml(av || "🧭")}</span>`;
+  },
+
+  syncHeader() {
+    const p = this.getActive();
+    document.getElementById("hdrAvatar").innerHTML = this.renderAvatarNode(p.avatar, false);
+    document.getElementById("hdrName").textContent = p.name;
+    document.getElementById("langLabel").textContent = this.state.lang.toUpperCase();
+    document.getElementById("globeVisitedCount").textContent = `✈️ ${p.visited.length} / ${COUNTRIES.length}`;
+
+    const adminBadge = document.getElementById("hdrAdminBadge");
+    const openAdminBtn = document.getElementById("openAdminBtn");
+    const admin = this.isAdmin();
+    if (adminBadge) adminBadge.style.display = admin ? "inline-block" : "none";
+    if (openAdminBtn) openAdminBtn.style.display = admin ? "inline-flex" : "none";
+
+    const ring = document.getElementById("geobitFrameRing");
+    if (ring) {
+      ring.className = `geobit-frame-ring frame-${p.frame || "default"}`;
+    }
+    this.updateScopeButton();
   },
 
   updateScopeButton() {
     const p = this.getActive();
     const btn = document.getElementById("scopeBtn");
     if (!btn) return;
+    const isEs = this.state.lang === "es";
     if (p.isKid) {
-      btn.textContent = this.t("scopeKidLocked");
+      btn.textContent = isEs ? "👶 Modo Infantil (Esenciales)" : "👶 Kids Mode (Essentials)";
       btn.disabled = true;
-      btn.style.opacity = "0.75";
     } else {
       btn.disabled = false;
-      btn.style.opacity = "1";
-      btn.textContent = this.state.catalogAll ? this.t("scopeAll") : this.t("scopeEss");
+      btn.textContent = this.state.catalogAll
+        ? (isEs ? "📚 Catálogo: Completo (195)" : "📚 Catalog: Full (195)")
+        : (isEs ? "📚 Catálogo: Esenciales (55)" : "📚 Catalog: Essentials (55)");
     }
-  },
-
-  applyStaticTranslations() {
-    document.getElementById("lbl-play").textContent = this.t("play");
-    document.getElementById("lbl-explore").textContent = this.t("explore");
-    document.getElementById("lbl-family").textContent = this.t("family");
-    document.getElementById("startPlayBtn").textContent = this.t("startBtn");
-    document.getElementById("globeHint").textContent = this.t("globeHint");
-    document.getElementById("passportBannerTitle").textContent = this.t("passportTitle");
-    document.getElementById("passportBannerSub").textContent = this.t("passportSub");
-    document.getElementById("searchInput").placeholder = this.t("searchPh");
-    document.getElementById("flt-all").textContent = this.t("fltAll");
-    document.getElementById("flt-visited").textContent = this.t("fltVisited");
-    document.getElementById("flt-wish").textContent = this.t("fltWish");
-    document.getElementById("postcardBtn").textContent = this.t("postcard");
-    if (!Explore.focusedIso) {
-      document.getElementById("mapFocusLabel").textContent = this.t("worldView");
-    }
-    document.getElementById("quickAddCityBtn").textContent = this.t("addCityQuick");
-    document.getElementById("familyLeagueTitle").textContent = this.t("leagueTitle");
-    document.getElementById("familyLeagueSub").textContent = this.t("leagueSub");
-    document.getElementById("addProfileOpenBtn").textContent = this.t("addProfile");
-    document.getElementById("duelSummaryTitle").textContent = this.t("duelTitle");
-    document.getElementById("duelDesc").textContent = this.t("duelDesc");
-    document.getElementById("shareDuelBtn").textContent = this.t("shareDuel");
-    document.getElementById("backupSummaryTitle").textContent = this.t("backupTitle");
-    document.getElementById("exportJsonBtn").textContent = this.t("exportJson");
-    document.getElementById("importJsonBtn").textContent = this.t("importJson");
-    document.getElementById("quizQuitBtn").textContent = this.t("quitQuiz");
-    const tourBtn = document.getElementById("reopenTourBtn");
-    if (tourBtn) tourBtn.textContent = this.t("reopenTour");
-    this.updateScopeButton();
-
-    document.getElementById("profileModalTitle").textContent = this.t("profModalTitle");
-    document.getElementById("newProfileHeading").textContent = this.t("newProfHeading");
-    document.getElementById("newProfileName").placeholder = this.t("newProfNamePh");
-    document.getElementById("newProfileKidLabel").textContent = this.t("newProfKid");
-    document.getElementById("profileCloseBtn").textContent = this.t("close");
-    document.getElementById("profileSaveBtn").textContent = this.t("saveProf");
-    document.getElementById("customCityInput").placeholder = this.t("customCityPh");
-    document.getElementById("cityAddBtn").textContent = this.t("addBtn");
-    document.getElementById("cityDoneBtn").textContent = this.t("doneBtn");
-    document.getElementById("duelResultTitle").textContent = this.t("duelResTitle");
-    document.getElementById("duelShareScoreBtn").textContent = this.t("duelShareRes");
-    document.getElementById("duelRematchBtn").textContent = this.t("duelRematch");
-    document.getElementById("duelHomeBtn").textContent = this.t("duelHome");
-    UI.refreshGeoBitTip();
-  },
-
-  renderAvatarHtml(av) {
-    if (av === "GEOBIT") {
-      return `<img src="assets/geobit.jpg" alt="Geo-Bit" class="hdr-avatar-img" onerror="this.outerHTML='🤖'" />`;
-    }
-    return escapeHtml(av || "🧭");
-  },
-
-  syncHeader() {
-    const p = this.getActive();
-    document.getElementById("hdrAvatar").innerHTML = this.renderAvatarHtml(p.avatar);
-    document.getElementById("hdrName").textContent = p.name;
-    document.getElementById("langLabel").textContent = this.state.lang.toUpperCase();
-    document.getElementById("globeVisitedCount").textContent =
-      `✈️ ${p.visited.length} ${this.t("countriesWord")}`;
-    this.updateScopeButton();
   },
 
   toggleLang() {
     this.state.lang = this.state.lang === "es" ? "en" : "es";
     Storage.save(this.state);
-    this.applyStaticTranslations();
     this.syncHeader();
     this.renderModeStrip();
     this.updateStatsDrawer();
     Explore.renderList();
+    this.renderFamilySection();
   },
 
   toggleCatalogScope() {
@@ -345,17 +388,19 @@ const App = {
   },
 
   renderModeStrip() {
+    const isEs = this.state.lang === "es";
     const modes = [
-      { id: "classic", es: "🌍 Clásico", en: "🌍 Classic" },
-      { id: "flags", es: "🚩 Banderas", en: "🚩 Flags" },
-      { id: "capitals", es: "🏛️ Capitales", en: "🏛️ Capitals" },
-      { id: "silhouette", es: "🗺️ Siluetas", en: "🗺️ Silhouettes" },
-      { id: "survival", es: "❤️ 3 Vidas", en: "❤️ Survival" }
+      { id: "classic",    sprite: "ti-globe",  label: isEs ? "Clásico" : "Classic" },
+      { id: "flags",      sprite: "ti-flag",   label: isEs ? "Banderas" : "Flags" },
+      { id: "capitals",   sprite: "ti-temple", label: isEs ? "Capitales" : "Capitals" },
+      { id: "silhouette", sprite: "ti-map",    label: isEs ? "Siluetas" : "Silhouettes" },
+      { id: "survival",   sprite: "ti-heart",  label: isEs ? "3 Vidas" : "3 Lives" }
     ];
-    const strip = document.getElementById("modeStrip");
-    strip.innerHTML = modes.map(m => `
-      <button class="mode-chip ${Game.selectedMode === m.id ? "selected" : ""}"
-        onclick="Game.selectMode('${m.id}')">${m[this.state.lang]}</button>
+    document.getElementById("modeStrip").innerHTML = modes.map(m => `
+      <button class="mode-chip ${Game.selectedMode === m.id ? "selected" : ""}" onclick="Game.selectMode('${m.id}')">
+        <span class="t-icon ${m.sprite}"></span>
+        <span>${m.label}</span>
+      </button>
     `).join("");
   },
 
@@ -372,31 +417,82 @@ const App = {
       isEs ? `🧠 Repasar fallos (${(p.mistakes || []).length})` : `🧠 Review mistakes (${(p.mistakes || []).length})`;
   },
 
+  /* ---------------- PERFILES CON CONTRASEÑA ---------------- */
   createProfile() {
     const name = document.getElementById("newProfileName").value.trim();
-    if (!name) return;
+    const password = document.getElementById("newProfilePass").value.trim();
+    if (!name || !password) {
+      alert("Introduce un nombre y una contraseña para proteger el perfil.");
+      return;
+    }
+    if (this.state.profiles.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+      alert("Ya existe un jugador con ese nombre.");
+      return;
+    }
     const isKid = document.getElementById("newProfileKid").checked;
     const id = "p_" + Date.now();
-    this.state.profiles.push(Storage.normalizeProfile({
-      id, name, avatar: UI.chosenAvatar, isKid
-    }, this.state.profiles.length));
+    const newProf = Storage.normalizeProfile({
+      id, name, password, avatar: UI.chosenAvatar, isKid,
+      history: [{ date: new Date().toLocaleDateString(), text: "Se unió a la expedición TerraQuest" }]
+    }, this.state.profiles.length);
+
+    this.state.profiles.push(newProf);
     this.state.activeId = id;
     Storage.save(this.state);
-    setTimeout(() => UI.openTutorial(true), 250);
+
     document.getElementById("newProfileName").value = "";
+    document.getElementById("newProfilePass").value = "";
     document.getElementById("newProfileKid").checked = false;
     UI.closeModal("profileModal");
     if (Game.inProgress) Game.quit();
     this.syncHeader();
     this.updateStatsDrawer();
-    this.renderLeaderboard();
+    this.renderFamilySection();
     Explore.redraw();
     Explore.renderList();
+    GeoBit.say(`¡Bienvenido a bordo, ${name}! Tu perfil ya está protegido con contraseña.`, "🎉 Nuevo Jugador", "joy");
+  },
+
+  switchProfile(id) {
+    const target = this.state.profiles.find(p => p.id === id);
+    if (!target) return;
+    if (target.id !== this.state.activeId) {
+      const entered = prompt(`Introduce la contraseña de ${target.name}:`);
+      if (entered === null) return;
+      if (entered !== target.password) {
+        alert("❌ Contraseña incorrecta.");
+        return;
+      }
+    }
+    this.state.activeId = id;
+    Storage.save(this.state);
+    UI.closeModal("profileModal");
+    if (Game.inProgress) Game.quit();
+    this.syncHeader();
+    this.updateStatsDrawer();
+    this.renderFamilySection();
+    Explore.redraw();
+    Explore.renderList();
+    GeoBit.say(`¡Hola de nuevo, ${target.name}! ¿Listo para seguir explorando?`, "👋 Cambio de Jugador", "joy");
   },
 
   deleteProfile(id) {
     if (this.state.profiles.length <= 1) return;
-    if (!confirm(this.t("deleteConfirm"))) return;
+    const target = this.state.profiles.find(p => p.id === id);
+    if (!target) return;
+    if (target.name.toLowerCase() === "nwaps") {
+      alert("La cuenta Administradora Nwaps no se puede eliminar.");
+      return;
+    }
+    if (!this.isAdmin()) {
+      const entered = prompt(`Introduce la contraseña de ${target.name} (o de Admin) para eliminar este jugador:`);
+      if (entered === null) return;
+      if (entered !== target.password && entered !== "qwerty") {
+        alert("❌ Contraseña incorrecta.");
+        return;
+      }
+    }
+    if (!confirm(`¿Seguro que quieres eliminar el perfil de ${target.name}?`)) return;
     this.state.profiles = this.state.profiles.filter(p => p.id !== id);
     if (this.state.activeId === id) {
       this.state.activeId = this.state.profiles[0].id;
@@ -405,49 +501,220 @@ const App = {
     UI.openProfileModal();
     this.syncHeader();
     this.updateStatsDrawer();
-    this.renderLeaderboard();
-    Explore.redraw();
-    Explore.renderList();
+    this.renderFamilySection();
   },
 
-  switchProfile(id) {
-    this.state.activeId = id;
-    Storage.save(this.state);
-    setTimeout(() => UI.openTutorial(true), 250);
-    UI.closeModal("profileModal");
-    if (Game.inProgress) Game.quit();
-    this.syncHeader();
-    this.updateStatsDrawer();
-    this.renderLeaderboard();
-    Explore.redraw();
-    Explore.renderList();
-  },
-
-  renderLeaderboard() {
+  /* ---------------- FAMILIA: RANKING CON FLECHAS, EQUIPOS, TORNEOS Y DUELOS ---------------- */
+  renderFamilySection() {
+    // 1. Ranking con flechas de subida/bajada
     const sorted = [...this.state.profiles].sort((a, b) => b.xp - a.xp);
-    document.getElementById("leaderboardList").innerHTML = sorted.map((p, idx) => `
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border);">
-        <span style="display:inline-flex; align-items:center; gap:6px;">
-          <strong>#${idx + 1}</strong> ${this.renderAvatarHtml(p.avatar)} ${escapeHtml(p.name)}
-        </span>
-        <span>✈️ ${p.visited.length} · ⭐ ${p.xp} XP</span>
-      </div>
-    `).join("");
+    document.getElementById("leaderboardList").innerHTML = sorted.map((p, idx) => {
+      const currentRank = idx + 1;
+      const prevRank = p.lastRank || currentRank;
+      let arrowHtml = `<span class="rank-arrow-same">•</span>`;
+      if (currentRank < prevRank) arrowHtml = `<span class="rank-arrow-up">▲ +${prevRank - currentRank}</span>`;
+      else if (currentRank > prevRank) arrowHtml = `<span class="rank-arrow-down">▼ -${currentRank - prevRank}</span>`;
+      p.lastRank = currentRank;
+
+      return `
+        <div class="rank-row">
+          <div style="display:flex; align-items:center; gap:7px;">
+            <strong>#${currentRank}</strong>
+            ${arrowHtml}
+            ${this.renderAvatarNode(p.avatar, false)}
+            <span><strong>${escapeHtml(p.name)}</strong></span>
+          </div>
+          <div style="font-size:0.82rem; font-weight:800;">
+            ✈️ ${p.visited.length} · ⭐ ${p.xp} XP
+          </div>
+        </div>
+      `;
+    }).join("");
+    Storage.save(this.state);
+
+    // 2. Selector de oponente para duelo directo por nombre de usuario
+    const active = this.getActive();
+    const oppSelect = document.getElementById("duelOpponentSelect");
+    if (oppSelect) {
+      const others = this.state.profiles.filter(p => p.id !== active.id);
+      oppSelect.innerHTML = others.length
+        ? others.map(o => `<option value="${o.id}">⚔️ ${escapeHtml(active.name)} vs ${escapeHtml(o.name)}</option>`).join("")
+        : `<option value="">(Añade otro jugador para duelos locales)</option>`;
+    }
+
+    // 3. Equipos familiares
+    const teamsEl = document.getElementById("teamsList");
+    if (teamsEl) {
+      if (!this.state.teams.length) {
+        teamsEl.innerHTML = `<div style="font-size:0.82rem; color:var(--muted);">Aún no hay equipos creados.</div>`;
+      } else {
+        teamsEl.innerHTML = this.state.teams.map(tm => {
+          const members = this.state.profiles.filter(p => (tm.memberIds || []).includes(p.id));
+          const teamXp = members.reduce((sum, m) => sum + m.xp, 0);
+          const teamCountries = new Set(members.flatMap(m => m.visited)).size;
+          return `
+            <div style="padding:8px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <div>
+                <strong>🛡️ ${escapeHtml(tm.name)}</strong>
+                <div style="font-size:0.76rem; color:var(--muted);">
+                  ${members.map(m => escapeHtml(m.name)).join(", ") || "Sin miembros"}
+                </div>
+              </div>
+              <div style="text-align:right; font-size:0.8rem; font-weight:800;">
+                <div>⭐ ${teamXp} XP · ✈️ ${teamCountries}</div>
+                <button class="mini-btn" style="padding:2px 6px; font-size:0.7rem; margin-top:3px;" onclick="App.deleteTeam('${tm.id}')">🗑️</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    // 4. Torneos familiares
+    const tourEl = document.getElementById("tournamentsList");
+    if (tourEl) {
+      if (!this.state.tournaments.length) {
+        tourEl.innerHTML = `<div style="font-size:0.82rem; color:var(--muted);">Crea un torneo para competir por rondas con jugadores o equipos.</div>`;
+      } else {
+        tourEl.innerHTML = this.state.tournaments.map(tr => {
+          const standings = Object.entries(tr.scores || {}).sort((a, b) => b[1] - a[1]);
+          return `
+            <div style="padding:9px; border:1.5px solid var(--border); border-radius:12px; margin-bottom:8px; background:var(--surface-soft);">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <strong>🏟️ ${escapeHtml(tr.name)}</strong>
+                <div style="display:flex; gap:4px;">
+                  <button class="mini-btn visited-on" onclick="Game.startTournamentMatch('${tr.id}')">▶ Jugar</button>
+                  <button class="mini-btn" onclick="UI.openTournamentModal('${tr.id}')">✏️</button>
+                  <button class="mini-btn" onclick="App.deleteTournament('${tr.id}')">🗑️</button>
+                </div>
+              </div>
+              <div style="font-size:0.76rem; color:var(--muted); margin:4px 0;">
+                Modo: ${escapeHtml(tr.mode)} · ${tr.rounds} preguntas
+              </div>
+              <div style="font-size:0.78rem; font-weight:700;">
+                ${standings.map(([label, pts], i) => `#${i + 1} ${escapeHtml(label)} (${pts} pts)`).join(" · ") || "Sin partidas jugadas aún"}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+  },
+
+  createTeam() {
+    const name = document.getElementById("newTeamName").value.trim();
+    if (!name) return;
+    const checked = Array.from(document.querySelectorAll("#teamMembersCheckboxes input:checked")).map(el => el.value);
+    if (!checked.length) {
+      alert("Selecciona al menos un jugador para el equipo.");
+      return;
+    }
+    this.state.teams.push({ id: "tm_" + Date.now(), name, memberIds: checked });
+    Storage.save(this.state);
+    document.getElementById("newTeamName").value = "";
+    document.getElementById("teamCreateBox").style.display = "none";
+    this.renderFamilySection();
+  },
+
+  deleteTeam(id) {
+    this.state.teams = this.state.teams.filter(t => t.id !== id);
+    Storage.save(this.state);
+    this.renderFamilySection();
+  },
+
+  saveTournament() {
+    const editId = document.getElementById("editTourneyId").value;
+    const name = document.getElementById("tourneyNameInput").value.trim();
+    if (!name) return;
+    const mode = document.getElementById("tourneyModeSelect").value;
+    const rounds = Number(document.getElementById("tourneyRoundsSelect").value) || 8;
+    const selectedLabels = Array.from(document.querySelectorAll("#tourneyParticipantsList input:checked")).map(el => el.value);
+
+    if (editId) {
+      const tr = this.state.tournaments.find(t => t.id === editId);
+      if (tr) {
+        tr.name = name;
+        tr.mode = mode;
+        tr.rounds = rounds;
+        selectedLabels.forEach(lbl => { if (!(lbl in tr.scores)) tr.scores[lbl] = 0; });
+      }
+    } else {
+      const scores = {};
+      (selectedLabels.length ? selectedLabels : [this.getActive().name]).forEach(lbl => { scores[lbl] = 0; });
+      this.state.tournaments.push({ id: "tr_" + Date.now(), name, mode, rounds, scores });
+    }
+    Storage.save(this.state);
+    UI.closeModal("tournamentModal");
+    this.renderFamilySection();
+  },
+
+  deleteTournament(id) {
+    this.state.tournaments = this.state.tournaments.filter(t => t.id !== id);
+    Storage.save(this.state);
+    this.renderFamilySection();
+  },
+
+  startUserDuel() {
+    const oppId = document.getElementById("duelOpponentSelect").value;
+    const opp = this.state.profiles.find(p => p.id === oppId);
+    if (!opp) {
+      alert("Crea primero otro jugador en Familia para jugar un duelo cara a cara.");
+      return;
+    }
+    const pool = [...this.getCatalog()].sort(() => Math.random() - 0.5).slice(0, 5);
+    Game.startTurnDuel(pool, this.getActive(), opp);
   },
 
   shareDuel() {
+    const active = this.getActive();
     const shuffled = [...this.getCatalog()].sort(() => Math.random() - 0.5).slice(0, 5);
     const pool = shuffled.map(c => c.iso).join(",");
-    const url = `${location.origin}${location.pathname}?duel=${encodeURIComponent(pool)}`;
+    const url = `${location.origin}${location.pathname}?duel=${encodeURIComponent(pool)}&challenger=${encodeURIComponent(active.name)}`;
     if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
-    alert((this.state.lang === "es" ? "¡Enlace de duelo copiado! Compártelo con tu familia:\n" : "Duel link copied! Share it with your family:\n") + url);
+    alert(`¡Enlace de duelo de ${active.name} copiado!\n${url}`);
+  },
+
+  checkDuelParam() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const duel = params.get("duel");
+      if (!duel) return;
+      const challenger = params.get("challenger") || "Rival";
+      const isos = duel.split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
+      const duelCountries = isos.map(iso => COUNTRIES.find(c => c.iso === iso)).filter(Boolean);
+      if (duelCountries.length) {
+        Game.startCustomQueue(duelCountries, true, challenger);
+      }
+    } catch (e) {}
+  },
+
+  saveAdminSettings() {
+    if (!this.isAdmin()) return;
+    this.state.xpPerHit = Math.max(5, Number(document.getElementById("adminXpPerHit").value) || 15);
+    this.state.questionsPerRound = Math.max(3, Number(document.getElementById("adminQuestionsPerRound").value) || 8);
+    Storage.save(this.state);
+    alert("✅ Parámetros de juego actualizados.");
+  },
+
+  adminResetRankings() {
+    if (!this.isAdmin()) return;
+    if (!confirm("¿Reiniciar XP, rachas y posiciones de todos los jugadores?")) return;
+    this.state.profiles.forEach((p, idx) => {
+      p.xp = 0;
+      p.streak = 0;
+      p.bestStreak = 0;
+      p.lastRank = idx + 1;
+    });
+    Storage.save(this.state);
+    this.updateStatsDrawer();
+    this.renderFamilySection();
   },
 
   exportBackup() {
     const blob = new Blob([JSON.stringify(this.state, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "terraquest-familia.json";
+    a.download = "terraquest-backup.json";
     a.click();
   },
 
@@ -466,10 +733,8 @@ const App = {
             this.state = Storage.normalizeState(parsed);
             Storage.save(this.state);
             location.reload();
-          } else {
-            alert("El JSON no contiene perfiles válidos.");
           }
-        } catch (err) { alert("Archivo no válido."); }
+        } catch (err) { alert("Archivo JSON no válido."); }
       };
       reader.readAsText(file);
     };
@@ -477,11 +742,14 @@ const App = {
   }
 };
 
+/* ==========================================================================
+   GLOBO 3D ESTRICTAMENTE ESFÉRICO (1:1 SIN DEFORMACIONES)
+   ========================================================================== */
 const Globe3D = {
   canvas: null,
   ctx: null,
   rot: [10, -22, 0],
-  vel: [0.22, 0],
+  vel: [0.24, 0],
   dragging: false,
   movedDist: 0,
   lastPos: null,
@@ -511,23 +779,21 @@ const Globe3D = {
       const dx = e.clientX - this.lastPos[0];
       const dy = e.clientY - this.lastPos[1];
       this.movedDist += Math.hypot(dx, dy);
-      this.rot[0] += dx * 0.45;
-      this.rot[1] = Math.max(-75, Math.min(75, this.rot[1] - dy * 0.45));
+      this.rot[0] += dx * 0.48;
+      this.rot[1] = Math.max(-75, Math.min(75, this.rot[1] - dy * 0.48));
       this.vel = [dx * 0.12, -dy * 0.06];
-      GeoBit.lean(dx);
       this.lastPos = [e.clientX, e.clientY];
     });
     this.canvas.addEventListener("pointerup", e => {
       const wasTap = this.dragging && this.movedDist < 12;
       this.dragging = false;
-      GeoBit.clearLean();
       if (wasTap) this.handleTap(e);
     });
 
     const loop = () => {
       if (!this.dragging) {
         this.rot[0] += this.vel[0];
-        this.vel[0] = this.vel[0] * 0.96 + 0.16 * 0.04;
+        this.vel[0] = this.vel[0] * 0.96 + 0.18 * 0.04;
       }
       this.draw();
       requestAnimationFrame(loop);
@@ -535,20 +801,29 @@ const Globe3D = {
     requestAnimationFrame(loop);
   },
 
+  resolveFeatureCountry(feature) {
+    const numId = String(feature.id).padStart(3, "0");
+    // Groenlandia (ISO numérico 304) pertenece al Reino de Dinamarca (DNK)
+    if (numId === "304") return COUNTRIES.find(c => c.iso === "DNK");
+    return COUNTRIES.find(c => c.num === numId);
+  },
+
   handleTap(e) {
     if (!this.currentProj || !App.worldFeatures.length || !window.d3) return;
     const rect = this.canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const scaleX = this.size / rect.width;
+    const scaleY = this.size / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
     this.ripples.push({ x, y, r: 4, alpha: 0.95 });
     const coords = this.currentProj.invert([x, y]);
     if (!coords || isNaN(coords[0])) return;
 
     const hitFeature = App.worldFeatures.find(f => d3.geoContains(f, coords));
     if (hitFeature) {
-      const meta = COUNTRIES.find(c => c.num === String(hitFeature.id).padStart(3, "0"));
+      const meta = this.resolveFeatureCountry(hitFeature);
       if (meta) {
-        AudioEngine.playTone(true);
+        AudioEngine.playScoreSound(1);
         UI.showTab("explore");
         Explore.focusCountry(meta.iso);
       }
@@ -557,32 +832,34 @@ const Globe3D = {
 
   resize() {
     if (!this.canvas) return;
-    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const box = this.canvas.parentElement.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    const w = Math.max(260, rect.width);
-    const h = Math.max(260, rect.height);
-    this.canvas.width = w * dpr;
-    this.canvas.height = h * dpr;
+    const side = Math.max(240, Math.min(box.width || 270, 320));
+    this.canvas.width = side * dpr;
+    this.canvas.height = side * dpr;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.w = w;
-    this.h = h;
+    this.size = side;
   },
 
   draw() {
-    const { ctx, w, h } = this;
-    if (!ctx || !w || !window.d3) return;
-    ctx.clearRect(0, 0, w, h);
+    const { ctx, size } = this;
+    if (!ctx || !size || !window.d3) return;
+    ctx.clearRect(0, 0, size, size);
 
-    const r = Math.min(w, h) * 0.40;
-    const cx = w / 2 + 24;
-    const cy = h / 2 + 6;
+    const r = size * 0.45;
+    const cx = size / 2;
+    const cy = size / 2;
     const proj = d3.geoOrthographic().scale(r).translate([cx, cy]).rotate(this.rot).clipAngle(90);
     this.currentProj = proj;
     const path = d3.geoPath(proj, ctx);
 
     if (!App.worldFeatures.length && this.clayImg) {
-      const size = r * 2.3;
-      ctx.drawImage(this.clayImg, cx - size / 2, cy - size / 2, size, size);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(this.clayImg, cx - r * 1.15, cy - r * 1.15, r * 2.3, r * 2.3);
+      ctx.restore();
       return;
     }
 
@@ -604,7 +881,7 @@ const Globe3D = {
     const active = App.getActive();
     if (App.worldFeatures.length) {
       App.worldFeatures.forEach(f => {
-        const meta = COUNTRIES.find(c => c.num === String(f.id).padStart(3, "0"));
+        const meta = this.resolveFeatureCountry(f);
         const isVisited = meta && active.visited.includes(meta.iso);
         ctx.beginPath();
         path(f);
@@ -634,7 +911,6 @@ const Globe3D = {
       }
     });
 
-    // Ondas táctiles al pulsar sobre el globo
     if (this.ripples.length) {
       this.ripples.forEach(rp => {
         ctx.beginPath();
@@ -650,6 +926,9 @@ const Globe3D = {
   }
 };
 
+/* ==========================================================================
+   EXPLORAR: ATLAS (CON GROENLANDIA) Y GEOCODIFICACIÓN REAL DE CIUDADES
+   ========================================================================== */
 const Explore = {
   svg: null,
   g: null,
@@ -695,7 +974,7 @@ const Explore = {
         .attr("class", "country")
         .attr("d", this.path)
         .attr("fill", f => {
-          const meta = COUNTRIES.find(c => c.num === String(f.id).padStart(3, "0"));
+          const meta = Globe3D.resolveFeatureCountry(f);
           if (!meta) return "#cbd5e1";
           if (active.visited.includes(meta.iso)) return "#facc15";
           if (active.wish.includes(meta.iso)) return "#93c5fd";
@@ -705,7 +984,7 @@ const Explore = {
         .attr("stroke-width", 0.5)
         .style("cursor", "pointer")
         .on("click", (event, f) => {
-          const meta = COUNTRIES.find(c => c.num === String(f.id).padStart(3, "0"));
+          const meta = Globe3D.resolveFeatureCountry(f);
           if (meta) this.focusCountry(meta.iso);
         });
     }
@@ -748,7 +1027,7 @@ const Explore = {
     this.g.selectAll(".city-label")
       .attr("font-size", `${Math.max(1.8, 10 / Math.pow(k, 0.85))}px`)
       .attr("stroke-width", `${1.6 / Math.pow(k, 0.85)}px`)
-      .style("display", k >= 2.2 ? "block" : "none");
+      .style("display", k >= 2.0 ? "block" : "none");
   },
 
   getPrimaryPolygonFeature(feat, meta) {
@@ -773,8 +1052,7 @@ const Explore = {
     this.focusedIso = iso;
     const lang = App.state.lang;
     document.getElementById("mapFocusLabel").textContent = `${meta.flag} ${meta[lang]}`;
-    const btn = document.getElementById("quickAddCityBtn");
-    btn.style.display = "inline-flex";
+    document.getElementById("quickAddCityBtn").style.display = "inline-flex";
 
     const p = App.getActive();
     const qInput = document.getElementById("searchInput");
@@ -812,14 +1090,6 @@ const Explore = {
         this.zoomBehavior.transform,
         d3.zoomIdentity.translate(translate[0], translate[1]).scale(scale)
       );
-    } else {
-      const pt = this.projection([meta.lon, meta.lat]);
-      if (pt) {
-        this.svg.transition().duration(550).call(
-          this.zoomBehavior.transform,
-          d3.zoomIdentity.translate(400 - 5 * pt[0], 210 - 5 * pt[1]).scale(5)
-        );
-      }
     }
   },
 
@@ -829,7 +1099,7 @@ const Explore = {
 
   resetZoom() {
     this.focusedIso = null;
-    document.getElementById("mapFocusLabel").textContent = App.t("worldView");
+    document.getElementById("mapFocusLabel").textContent = "🌍 Vista Mundial";
     document.getElementById("quickAddCityBtn").style.display = "none";
     this.renderList();
     if (this.svg) this.svg.transition().duration(450).call(this.zoomBehavior.transform, d3.zoomIdentity);
@@ -845,6 +1115,7 @@ const Explore = {
 
   toggleStatus(iso, type) {
     const p = App.getActive();
+    const meta = COUNTRIES.find(c => c.iso === iso);
     p.visited = p.visited || [];
     p.wish = p.wish || [];
     if (type === "visited") {
@@ -853,6 +1124,7 @@ const Explore = {
       else {
         p.visited.push(iso);
         p.wish = p.wish.filter(x => x !== iso);
+        if (meta) App.logHistory(p, `Visitó ${meta.flag} ${meta[App.state.lang]}`);
       }
     } else {
       const i = p.wish.indexOf(iso);
@@ -865,7 +1137,7 @@ const Explore = {
     Storage.save(App.state);
     App.syncHeader();
     App.updateStatsDrawer();
-    App.renderLeaderboard();
+    App.renderFamilySection();
     this.redraw();
     this.renderList();
   },
@@ -878,11 +1150,12 @@ const Explore = {
     p.cities = p.cities || {};
     p.cities[iso] = p.cities[iso] || [];
 
-    document.getElementById("cityModalTitle").textContent = `${meta.flag} ${App.state.lang === "es" ? "Ciudades en" : "Cities in"} ${meta[App.state.lang]}`;
+    document.getElementById("cityModalTitle").textContent = `${meta.flag} Ciudades en ${meta[App.state.lang]}`;
+    document.getElementById("cityGeocodeStatus").textContent = "";
     const existingNames = new Set(p.cities[iso].map(c => c.name.toLowerCase()));
 
     document.getElementById("cityModalSuggested").innerHTML = (meta.cities || []).length
-      ? `<div style="font-size:0.8rem; color:var(--muted); margin-bottom:5px;">${App.state.lang === "es" ? "Toca para añadir en 1 clic:" : "Tap to add in 1 click:"}</div>` +
+      ? `<div style="font-size:0.78rem; color:var(--muted); margin-bottom:5px;">Sugeridas (1 clic):</div>` +
         meta.cities.map(c => `
           <button class="mini-btn ${existingNames.has(c.name.toLowerCase()) ? "visited-on" : ""}" style="margin:2px;"
             onclick="Explore.togglePresetCity('${iso}', '${escapeHtml(c.name)}', ${c.lat}, ${c.lon})">
@@ -904,6 +1177,7 @@ const Explore = {
     else {
       p.cities[iso].push({ name, lat, lon });
       if (!p.visited.includes(iso)) p.visited.push(iso);
+      App.logHistory(p, `Añadió ciudad 📍 ${name}`);
     }
     Storage.save(App.state);
     App.syncHeader();
@@ -912,36 +1186,37 @@ const Explore = {
     this.openCityModal(iso);
   },
 
-  findLandPointNear(meta, existingCities) {
-    const baseLon = meta.lon;
-    const baseLat = meta.lat;
+  async geocodeRealCity(cityQuery, meta) {
+    try {
+      const q = encodeURIComponent(`${cityQuery}, ${meta.en}`);
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`;
+      const res = await fetch(url, { headers: { "Accept-Language": App.state.lang } });
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), exact: true };
+      }
+    } catch (e) {}
+
     const rawFeat = window.d3 && App.worldFeatures.find(f => String(f.id).padStart(3, "0") === meta.num);
     const feat = this.getPrimaryPolygonFeature(rawFeat, meta);
-    const isTooClose = (lat, lon) =>
-      existingCities.some(c => Math.hypot(c.lat - lat, c.lon - lon) < 0.22);
-
-    if (!feat || !window.d3) {
-      const seed = existingCities.length + 1;
-      return { lat: baseLat + Math.sin(seed) * 0.25, lon: baseLon + Math.cos(seed) * 0.25 };
-    }
-
-    for (let step = 0; step < 36; step++) {
-      const angle = step * 1.375; // Ángulo áureo para dispersión sin colisiones tras borrados
-      const radius = 0.2 + step * 0.09;
-      const cand = [baseLon + Math.cos(angle) * radius, baseLat + Math.sin(angle) * radius];
-      if (d3.geoContains(feat, cand) && !isTooClose(cand[1], cand[0])) {
-        return { lat: cand[1], lon: cand[0] };
+    if (feat && window.d3) {
+      for (let step = 0; step < 30; step++) {
+        const angle = step * 1.375;
+        const radius = 0.25 + step * 0.12;
+        const cand = [meta.lon + Math.cos(angle) * radius, meta.lat + Math.sin(angle) * radius];
+        if (d3.geoContains(feat, cand)) return { lat: cand[1], lon: cand[0], exact: false };
       }
     }
-    const c = d3.geoCentroid(feat);
-    return { lat: c[1], lon: c[0] };
+    return { lat: meta.lat, lon: meta.lon, exact: false };
   },
 
-  addCustomCity() {
+  async addCustomCity() {
     const inp = document.getElementById("customCityInput");
+    const statusEl = document.getElementById("cityGeocodeStatus");
     const name = inp.value.trim();
     const iso = this.editingCityIso;
     if (!name || !iso) return;
+
     const meta = COUNTRIES.find(c => c.iso === iso);
     const p = App.getActive();
     p.cities[iso] = p.cities[iso] || [];
@@ -949,15 +1224,25 @@ const Explore = {
       inp.value = "";
       return;
     }
-    const pt = this.findLandPointNear(meta, p.cities[iso]);
+
+    if (statusEl) statusEl.textContent = `🛰️ Buscando coordenadas reales de "${name}"...`;
+    const pt = await this.geocodeRealCity(name, meta);
     p.cities[iso].push({ name, lat: pt.lat, lon: pt.lon });
     if (!p.visited.includes(iso)) p.visited.push(iso);
+    App.logHistory(p, `Pin en 📍 ${name} (${meta[App.state.lang]})`);
+
     inp.value = "";
     Storage.save(App.state);
     App.syncHeader();
     this.redraw();
     this.renderList();
     this.openCityModal(iso);
+    const newStatus = document.getElementById("cityGeocodeStatus");
+    if (newStatus) {
+      newStatus.textContent = pt.exact
+        ? `✅ Ubicada con precisión GPS (${pt.lat.toFixed(2)}°, ${pt.lon.toFixed(2)}°)`
+        : `📍 Añadida en ${meta[App.state.lang]} (modo sin conexión)`;
+    }
   },
 
   renderCurrentCityChips() {
@@ -965,7 +1250,7 @@ const Explore = {
     const list = (App.getActive().cities || {})[iso] || [];
     document.getElementById("cityModalCurrent").innerHTML = list.map((c, idx) => `
       <span class="city-tag">📍 ${escapeHtml(c.name)}
-        <strong style="cursor:pointer;" onclick="Explore.removeCity('${iso}', ${idx})">×</strong>
+        <strong style="cursor:pointer; padding-left:4px;" title="Eliminar ciudad" onclick="Explore.removeCity('${iso}', ${idx})">×</strong>
       </span>
     `).join("");
   },
@@ -977,7 +1262,9 @@ const Explore = {
       Storage.save(App.state);
       this.redraw();
       this.renderList();
-      this.openCityModal(iso);
+      if (this.editingCityIso === iso && document.getElementById("cityModal").classList.contains("open")) {
+        this.openCityModal(iso);
+      }
     }
   },
 
@@ -1013,16 +1300,19 @@ const Explore = {
           <div class="country-head">
             <div>
               <strong style="font-size:1rem;">${c.flag} ${c[lang]}</strong>
-              <div style="font-size:0.8rem; color:var(--muted);">🏛️ ${lang === "es" ? c.capEs : c.capEn}</div>
+              <div style="font-size:0.78rem; color:var(--muted);">🏛️ ${lang === "es" ? c.capEs : c.capEn}</div>
             </div>
-            <button class="mini-btn" onclick="Explore.focusCountry('${c.iso}', true)">${App.t("zoom")}</button>
+            <button class="mini-btn" onclick="Explore.focusCountry('${c.iso}', true)">🗺️ Zoom</button>
           </div>
-          ${cities.length ? `<div class="city-chips">${cities.map(ct => `<span class="city-tag">📍 ${escapeHtml(ct.name)}</span>`).join("")}</div>` : ""}
+          ${cities.length ? `<div class="city-chips">${cities.map((ct, idx) => `
+            <span class="city-tag">📍 ${escapeHtml(ct.name)}
+              <strong style="cursor:pointer;" onclick="Explore.removeCity('${c.iso}', ${idx})">×</strong>
+            </span>`).join("")}</div>` : ""}
           <div class="country-actions">
-            <button class="mini-btn" onclick="Game.practiceCountry('${c.iso}')">${App.t("practice")}</button>
-            <button class="mini-btn ${isVis ? "visited-on" : ""}" onclick="Explore.toggleStatus('${c.iso}', 'visited')">${App.t("visited")}</button>
-            <button class="mini-btn ${isWish ? "wish-on" : ""}" onclick="Explore.toggleStatus('${c.iso}', 'wish')">${App.t("wish")}</button>
-            <button class="mini-btn" onclick="Explore.openCityModal('${c.iso}')">${App.t("cities")} (${cities.length})</button>
+            <button class="mini-btn" onclick="Game.practiceCountry('${c.iso}')">🎯 Practicar</button>
+            <button class="mini-btn ${isVis ? "visited-on" : ""}" onclick="Explore.toggleStatus('${c.iso}', 'visited')">✈️ Visitado</button>
+            <button class="mini-btn ${isWish ? "wish-on" : ""}" onclick="Explore.toggleStatus('${c.iso}', 'wish')">⭐ Desear</button>
+            <button class="mini-btn" onclick="Explore.openCityModal('${c.iso}')">📍 Ciudades (${cities.length})</button>
           </div>
         </div>
       `;
@@ -1032,65 +1322,47 @@ const Explore = {
   exportPostcard() {
     const p = App.getActive();
     const lang = App.state.lang;
-    const isEs = lang === "es";
     const entries = p.visited.map(iso => {
       const c = COUNTRIES.find(item => item.iso === iso);
       const cityList = ((p.cities || {})[iso] || []).map(x => x.name).join(", ");
       return c ? `${c.flag} ${c[lang]}${cityList ? ` (${cityList})` : ""}` : iso;
     });
-    const fullText = entries.length ? entries.join("   ·   ") : App.t("postcardEmpty");
+    const fullText = entries.length ? entries.join("   ·   ") : "Aún no hay países visitados marcados.";
 
-    const measureCanvas = document.createElement("canvas");
-    const mCtx = measureCanvas.getContext("2d");
-    mCtx.font = "19px system-ui";
-    const words = fullText.split(" ");
-    let line = "", lines = [];
-    words.forEach(w => {
-      const test = line + w + " ";
-      if (mCtx.measureText(test).width > 800 && line) {
-        lines.push(line.trim());
-        line = w + " ";
-      } else line = test;
-    });
-    if (line.trim()) lines.push(line.trim());
-
-    const dynamicHeight = Math.max(540, 235 + lines.length * 32 + 40);
     const canvas = document.createElement("canvas");
     canvas.width = 900;
-    canvas.height = dynamicHeight;
+    canvas.height = 560;
     const ctx = canvas.getContext("2d");
-
     ctx.fillStyle = "#fffdf9";
-    ctx.fillRect(0, 0, 900, dynamicHeight);
-
+    ctx.fillRect(0, 0, 900, 560);
     if (App.bannerImg) {
       ctx.drawImage(App.bannerImg, 18, 18, 864, 150);
-      ctx.fillStyle = "rgba(24, 18, 12, 0.58)";
-      ctx.fillRect(18, 18, 864, 150);
-    } else {
-      ctx.fillStyle = "#241e18";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.62)";
       ctx.fillRect(18, 18, 864, 150);
     }
-
     ctx.strokeStyle = "#e06d3b";
-    ctx.lineWidth = 12;
-    ctx.strokeRect(18, 18, 864, dynamicHeight - 36);
-
-    ctx.fillStyle = "#fffdf9";
-    ctx.font = "bold 32px system-ui";
-    ctx.fillText(`${App.t("postcardTitle")} — ${p.name}`, 44, 82);
-
-    ctx.font = "20px system-ui";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(18, 18, 864, 524);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 30px system-ui";
+    ctx.fillText(`🌍 Pasaporte TerraQuest — ${p.name}`, 42, 82);
+    ctx.font = "19px system-ui";
     ctx.fillStyle = "#fef3c7";
-    const totalCities = Object.values(p.cities || {}).reduce((acc, arr) => acc + arr.length, 0);
-    const subStats = isEs
-      ? `✈️ ${p.visited.length} países visitados · 📍 ${totalCities} ciudades registradas · ⭐ ${p.xp} XP`
-      : `✈️ ${p.visited.length} countries visited · 📍 ${totalCities} cities pinned · ⭐ ${p.xp} XP`;
-    ctx.fillText(subStats, 44, 122);
+    ctx.fillText(`✈️ ${p.visited.length} países · ⭐ ${p.xp} XP`, 42, 120);
 
     ctx.fillStyle = "#241e18";
-    ctx.font = "19px system-ui";
-    lines.forEach((ln, i) => ctx.fillText(ln, 44, 215 + i * 32));
+    ctx.font = "18px system-ui";
+    const words = fullText.split(" ");
+    let line = "", y = 215;
+    words.forEach(w => {
+      const test = line + w + " ";
+      if (ctx.measureText(test).width > 800 && line) {
+        ctx.fillText(line.trim(), 42, y);
+        line = w + " ";
+        y += 30;
+      } else line = test;
+    });
+    if (line.trim()) ctx.fillText(line.trim(), 42, y);
 
     const a = document.createElement("a");
     a.download = `postal-terraquest-${p.name.toLowerCase()}.png`;
@@ -1102,17 +1374,23 @@ const Explore = {
 const Game = {
   selectedMode: "classic",
   queue: [],
-  lastDuelQueue: [],
   idx: 0,
   lives: 3,
   scoreCount: 0,
   locked: false,
   inProgress: false,
+  autoNextTimer: null,
+
+  // Contextos especiales (Duelo / Torneo)
   isDuel: false,
+  challengerName: "",
+  turnDuelData: null,
+  activeTournamentId: null,
 
   selectMode(m) {
     this.selectedMode = m;
     App.renderModeStrip();
+    if (this.inProgress) AudioEngine.setModeTrack(m);
   },
 
   practiceCountry(iso) {
@@ -1121,20 +1399,68 @@ const Game = {
     this.startCustomQueue([target], false);
   },
 
-  startCustomQueue(customList, isDuel = false) {
+  startCustomQueue(customList, isDuel = false, challengerName = "") {
     UI.showTab("play");
-    if (isDuel) {
-      this.selectedMode = "classic";
-      App.renderModeStrip();
-    }
     this.queue = [...customList];
-    this.lastDuelQueue = [...customList];
     this.idx = 0;
     this.lives = 3;
     this.scoreCount = 0;
     this.inProgress = true;
     this.isDuel = isDuel;
+    this.challengerName = challengerName;
+    this.turnDuelData = null;
+    this.activeTournamentId = null;
+    AudioEngine.setModeTrack(isDuel ? "duel" : this.selectedMode);
     this.showQuizUI();
+  },
+
+  startTurnDuel(pool, player1, player2) {
+    UI.showTab("play");
+    this.queue = [...pool];
+    this.idx = 0;
+    this.lives = 3;
+    this.scoreCount = 0;
+    this.inProgress = true;
+    this.isDuel = true;
+    this.activeTournamentId = null;
+    this.turnDuelData = { pool, player1, player2, turn: 1, p1Score: 0, p2Score: 0 };
+    AudioEngine.setModeTrack("duel");
+    this.showQuizUI();
+    GeoBit.quizSay(`⚔️ Turno 1: ¡Demuestra lo que sabes, ${player1.name}!`);
+  },
+
+  playNextDuelTurn() {
+    if (!this.turnDuelData) return;
+    const td = this.turnDuelData;
+    td.turn = 2;
+    this.queue = [...td.pool];
+    this.idx = 0;
+    this.lives = 3;
+    this.scoreCount = 0;
+    this.inProgress = true;
+    AudioEngine.setModeTrack("duel");
+    this.showQuizUI();
+    GeoBit.quizSay(`⚔️ Turno 2: ¡Ahora te toca a ti, ${td.player2.name}!`);
+  },
+
+  startTournamentMatch(tourneyId) {
+    const tr = App.state.tournaments.find(t => t.id === tourneyId);
+    if (!tr) return;
+    UI.showTab("play");
+    this.selectedMode = tr.mode || "classic";
+    App.renderModeStrip();
+    const pool = [...App.getCatalog()].sort(() => Math.random() - 0.5).slice(0, tr.rounds || 8);
+    this.queue = pool;
+    this.idx = 0;
+    this.lives = 3;
+    this.scoreCount = 0;
+    this.inProgress = true;
+    this.isDuel = false;
+    this.turnDuelData = null;
+    this.activeTournamentId = tourneyId;
+    AudioEngine.setModeTrack(this.selectedMode);
+    this.showQuizUI();
+    GeoBit.quizSay(`🏟️ Torneo "${tr.name}" en juego para ${App.getActive().name}!`);
   },
 
   start(overrideMode) {
@@ -1145,12 +1471,15 @@ const Game = {
     if (mode === "review" && (p.mistakes || []).length) {
       pool = COUNTRIES.filter(c => p.mistakes.includes(c.iso));
     }
-    this.queue = [...pool].sort(() => Math.random() - 0.5).slice(0, 8);
+    this.queue = [...pool].sort(() => Math.random() - 0.5).slice(0, App.state.questionsPerRound || 8);
     this.idx = 0;
     this.lives = 3;
     this.scoreCount = 0;
     this.inProgress = true;
     this.isDuel = false;
+    this.turnDuelData = null;
+    this.activeTournamentId = null;
+    AudioEngine.setModeTrack(mode);
     this.showQuizUI();
   },
 
@@ -1161,45 +1490,18 @@ const Game = {
     this.renderQuestion();
   },
 
-  showDuelSummary() {
-    this.inProgress = false;
-    document.getElementById("quizView").style.display = "none";
-    document.getElementById("duelResultView").style.display = "block";
-    const p = App.getActive();
-    const isEs = App.state.lang === "es";
-    document.getElementById("duelResultScore").textContent = `${p.avatar === "GEOBIT" ? "🤖" : p.avatar} ${p.name}: ${this.scoreCount} / ${this.queue.length}`;
-    document.getElementById("duelResultDetail").textContent = isEs
-      ? `¡Has ganado +${this.scoreCount * 15} XP en este reto! Comparte tu marcador para comparar.`
-      : `You earned +${this.scoreCount * 15} XP in this challenge! Share your score to compare.`;
-  },
-
-  shareDuelResult() {
-    const p = App.getActive();
-    const isEs = App.state.lang === "es";
-    const isos = this.lastDuelQueue.map(c => c.iso).join(",");
-    const url = `${location.origin}${location.pathname}?duel=${encodeURIComponent(isos)}`;
-    const msg = isEs
-      ? `⚔️ Reto TerraQuest: ${p.name} ha conseguido ${this.scoreCount}/${this.lastDuelQueue.length} aciertos. ¿Puedes superarme? ${url}`
-      : `⚔️ TerraQuest Duel: ${p.name} scored ${this.scoreCount}/${this.lastDuelQueue.length}. Can you beat me? ${url}`;
-    if (navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
-    alert(msg);
-  },
-
-  rematchDuel() {
-    if (this.lastDuelQueue.length) {
-      this.startCustomQueue(this.lastDuelQueue, true);
-    } else {
-      this.quit();
-    }
-  },
-
   quit() {
+    clearTimeout(this.autoNextTimer);
     this.inProgress = false;
     this.isDuel = false;
+    this.turnDuelData = null;
+    this.activeTournamentId = null;
     document.getElementById("quizView").style.display = "none";
     document.getElementById("duelResultView").style.display = "none";
     document.getElementById("homeView").style.display = "block";
+    AudioEngine.setModeTrack("main");
     App.updateStatsDrawer();
+    App.renderFamilySection();
   },
 
   renderSilhouetteSvg(country) {
@@ -1208,66 +1510,65 @@ const Game = {
     if (!feat || !window.d3) {
       return `<div style="color:#facc15; font-weight:900;">${country.lat.toFixed(1)}°, ${country.lon.toFixed(1)}°</div>`;
     }
-    const proj = d3.geoMercator().fitExtent([[14, 14], [182, 154]], feat);
+    const proj = d3.geoMercator().fitExtent([[14, 14], [176, 146]], feat);
     const d = d3.geoPath().projection(proj)(feat);
-    return `<svg viewBox="0 0 196 168" width="180" height="152">
+    return `<svg viewBox="0 0 190 160" width="176" height="148">
       <path d="${d}" fill="#facc15" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round" />
     </svg>`;
   },
 
   renderQuestion() {
-    const outOfLives = this.selectedMode === "survival" && this.lives <= 0;
-    if (outOfLives) {
+    clearTimeout(this.autoNextTimer);
+    const fbBox = document.getElementById("quizFeedbackBox");
+    if (fbBox) fbBox.style.display = "none";
+
+    if (this.selectedMode === "survival" && this.lives <= 0) {
       AudioEngine.playTone(false);
-      document.getElementById("quizFeedback").textContent = App.t("gameOver");
-      setTimeout(() => this.quit(), 1400);
+      GeoBit.quizSay("💔 ¡Nos hemos quedado sin corazones! Repasemos y volvamos a intentarlo.", "sad");
+      setTimeout(() => this.quit(), 1800);
       return;
     }
 
     if (this.idx >= this.queue.length) {
-      AudioEngine.playTone(true);
-      const fill = document.getElementById("quizProgressFill");
-      if (fill) fill.style.width = "100%";
-      if (this.scoreCount > 0) FX.burstConfetti();
-      if (this.isDuel) {
-        this.showDuelSummary();
-      } else {
-        document.getElementById("quizFeedback").textContent = App.t("roundComplete");
-        setTimeout(() => this.quit(), 1200);
-      }
+      this.finishRound();
       return;
     }
 
     this.locked = false;
     const current = this.queue[this.idx];
     const lang = App.state.lang;
+    const p = App.getActive();
     const mode = (this.isDuel || this.selectedMode === "classic")
       ? ["flags", "capitals", "silhouette"][this.idx % 3]
       : this.selectedMode;
 
     document.getElementById("quizProgress").textContent = `${this.idx + 1} / ${this.queue.length}`;
-    const fill = document.getElementById("quizProgressFill");
-    if (fill) fill.style.width = `${Math.round((this.idx / Math.max(1, this.queue.length)) * 100)}%`;
+    document.getElementById("quizProgressFill").style.width = `${Math.round((this.idx / Math.max(1, this.queue.length)) * 100)}%`;
     document.getElementById("quizLives").textContent = this.selectedMode === "survival" ? "❤️".repeat(Math.max(0, this.lives)) : "⭐";
-    document.getElementById("quizFeedback").textContent = "";
+
+    const comboEl = document.getElementById("quizComboBadge");
+    if (comboEl) {
+      comboEl.style.display = p.streak >= 2 ? "inline-block" : "none";
+      comboEl.textContent = `🔥 x${p.streak}`;
+    }
 
     const media = document.getElementById("quizMedia");
-    media.classList.remove("quiz-media-enter");
-    void media.offsetWidth;
-    media.classList.add("quiz-media-enter");
     const prompt = document.getElementById("quizPrompt");
     let askCapitals = false;
 
     if (mode === "flags") {
       media.innerHTML = `<div class="flag-display">${current.flag}</div>`;
       prompt.textContent = lang === "es" ? "¿A qué país pertenece esta bandera?" : "Which country has this flag?";
+      GeoBit.quizSay(lang === "es" ? "Observa bien los colores y símbolos de esta bandera..." : "Look closely at the colors and symbols on this flag...");
     } else if (mode === "silhouette") {
       media.innerHTML = `<div class="silhouette-box">${this.renderSilhouetteSvg(current)}</div>`;
       prompt.textContent = lang === "es" ? "¿Qué país tiene esta silueta?" : "Which country matches this silhouette?";
+      GeoBit.quizSay(lang === "es" ? "¿Reconoces este contorno en el mapa mundial?" : "Do you recognize this outline on the world map?");
     } else {
       media.innerHTML = `<div class="flag-display">${current.flag}</div>`;
       prompt.textContent = lang === "es" ? `¿Cuál es la capital de ${current.es}?` : `What is the capital of ${current.en}?`;
       askCapitals = true;
+      GeoBit.quizSay(lang === "es" ? `Piensa en la capital de ${current.es}...` : `Think about the capital of ${current.en}...`);
     }
 
     const distractors = App.getCatalog()
@@ -1278,7 +1579,7 @@ const Game = {
 
     document.getElementById("quizOptions").innerHTML = options.map(opt => {
       const label = askCapitals ? (lang === "es" ? opt.capEs : opt.capEn) : opt[lang];
-      return `<button class="opt-btn" onclick="Game.answer('${opt.iso}', this)">${label}</button>`;
+      return `<button class="opt-btn" data-iso="${opt.iso}" onclick="Game.answer('${opt.iso}', this)">${label}</button>`;
     }).join("");
   },
 
@@ -1287,85 +1588,157 @@ const Game = {
     this.locked = true;
     const current = this.queue[this.idx];
     const p = App.getActive();
+    const lang = App.state.lang;
     const ok = chosenIso === current.iso;
+    const funFact = getCountryFunFact(current, lang);
+
+    // Resaltar siempre la opción correcta en verde
+    document.querySelectorAll("#quizOptions .opt-btn").forEach(b => {
+      if (b.getAttribute("data-iso") === current.iso) b.classList.add("correct");
+    });
+
+    const fbBox = document.getElementById("quizFeedbackBox");
+    const fbTitle = document.getElementById("quizFeedback");
+    const fbFact = document.getElementById("quizFunFact");
+    fbBox.style.display = "block";
+    fbFact.textContent = `💡 ${funFact}`;
 
     if (ok) {
-      btn.classList.add("correct");
-      AudioEngine.playTone(true);
+      const xpGain = App.state.xpPerHit || 15;
       this.scoreCount += 1;
-      p.xp += 15;
+      p.xp += xpGain;
       p.streak += 1;
+      p.bestStreak = Math.max(p.bestStreak || 0, p.streak);
       p.mistakes = (p.mistakes || []).filter(x => x !== current.iso);
-      document.getElementById("quizFeedback").textContent = App.state.lang === "es" ? "✅ ¡Correcto! +15 XP" : "✅ Correct! +15 XP";
-      FX.spawnXpFloat("+15 XP");
-      GeoBit.setEmotion("happy", 850);
+
+      AudioEngine.playScoreSound(p.streak);
+      FX.spawnXpFloat(`+${xpGain} XP${p.streak >= 2 ? ` · 🔥x${p.streak}` : ""}`);
+      fbTitle.textContent = lang === "es" ? `✅ ¡Correcto! +${xpGain} XP` : `✅ Correct! +${xpGain} XP`;
+      GeoBit.quizSay(lang === "es" ? "¡Brillante! Mira este dato curioso sobre el país:" : "Brilliant! Check out this fun fact:", "joy");
+
+      // Si acertó, avanzar automáticamente en 2.1s o al pulsar Siguiente
+      this.autoNextTimer = setTimeout(() => this.nextQuestion(), 2100);
     } else {
       btn.classList.add("wrong");
       AudioEngine.playTone(false);
       p.streak = 0;
       if (this.selectedMode === "survival") this.lives--;
       p.mistakes = Array.from(new Set([...(p.mistakes || []), current.iso]));
-      document.getElementById("quizFeedback").textContent = `${App.state.lang === "es" ? "❌ Era" : "❌ It was"} ${current[App.state.lang]}`;
-      GeoBit.setEmotion("sad", 850);
+
+      const correctAnswerText = `${current.flag} ${current[lang]} (${lang === "es" ? current.capEs : current.capEn})`;
+      fbTitle.textContent = lang === "es"
+        ? `❌ La respuesta correcta era: ${correctAnswerText}`
+        : `❌ The correct answer was: ${correctAnswerText}`;
+      GeoBit.quizSay(lang === "es" ? "¡Casi! Léelo con calma para recordarlo la próxima vez." : "So close! Take a moment to read it for next time.", "sad");
+
+      // Si falló, dar 4.5 segundos completos para leer bien la respuesta correcta y el dato curioso
+      this.autoNextTimer = setTimeout(() => this.nextQuestion(), 4500);
     }
 
     Storage.save(App.state);
-    App.renderLeaderboard();
-    setTimeout(() => {
-      this.idx++;
-      this.renderQuestion();
-    }, 950);
+    App.renderFamilySection();
+  },
+
+  nextQuestion() {
+    clearTimeout(this.autoNextTimer);
+    this.idx++;
+    this.renderQuestion();
+  },
+
+  finishRound() {
+    AudioEngine.playFanfare();
+    document.getElementById("quizProgressFill").style.width = "100%";
+    if (this.scoreCount > 0) FX.burstConfetti();
+    const p = App.getActive();
+
+    // Si es un torneo, sumar puntos al jugador o a su equipo
+    if (this.activeTournamentId) {
+      const tr = App.state.tournaments.find(t => t.id === this.activeTournamentId);
+      if (tr) {
+        const pts = this.scoreCount * 10;
+        if (p.name in tr.scores) tr.scores[p.name] += pts;
+        else {
+          const myTeam = App.state.teams.find(tm => (tm.memberIds || []).includes(p.id));
+          if (myTeam && myTeam.name in tr.scores) tr.scores[myTeam.name] += pts;
+          else tr.scores[p.name] = (tr.scores[p.name] || 0) + pts;
+        }
+        App.logHistory(p, `Sumó ${pts} pts en torneo "${tr.name}"`);
+        Storage.save(App.state);
+      }
+      this.quit();
+      return;
+    }
+
+    // Duelo local por turnos entre 2 usuarios
+    if (this.turnDuelData) {
+      const td = this.turnDuelData;
+      document.getElementById("quizView").style.display = "none";
+      document.getElementById("duelResultView").style.display = "block";
+      const turnBtn = document.getElementById("duelTurnBtn");
+
+      if (td.turn === 1) {
+        td.p1Score = this.scoreCount;
+        document.getElementById("duelResultScore").textContent = `${td.player1.name}: ${td.p1Score} / ${td.pool.length}`;
+        document.getElementById("duelResultDetail").textContent = `Pasa el dispositivo a ${td.player2.name} para jugar su turno con los mismos 5 países.`;
+        turnBtn.style.display = "inline-flex";
+        turnBtn.textContent = `🎮 Jugar turno de ${td.player2.name}`;
+      } else {
+        td.p2Score = this.scoreCount;
+        turnBtn.style.display = "none";
+        let winnerText = "🤝 ¡Empate técnico!";
+        if (td.p1Score > td.p2Score) {
+          winnerText = `🏆 ¡Gana ${td.player1.name}!`;
+          td.player1.duelWins = (td.player1.duelWins || 0) + 1;
+          App.logHistory(td.player1, `Ganó duelo contra ${td.player2.name} (${td.p1Score}-${td.p2Score})`);
+        } else if (td.p2Score > td.p1Score) {
+          winnerText = `🏆 ¡Gana ${td.player2.name}!`;
+          td.player2.duelWins = (td.player2.duelWins || 0) + 1;
+          App.logHistory(td.player2, `Ganó duelo contra ${td.player1.name} (${td.p2Score}-${td.p1Score})`);
+        }
+        document.getElementById("duelResultScore").textContent = `${td.player1.name} (${td.p1Score}) vs ${td.player2.name} (${td.p2Score})`;
+        document.getElementById("duelResultDetail").textContent = winnerText;
+        Storage.save(App.state);
+      }
+      return;
+    }
+
+    if (this.isDuel) {
+      document.getElementById("quizView").style.display = "none";
+      document.getElementById("duelResultView").style.display = "block";
+      document.getElementById("duelTurnBtn").style.display = "none";
+      document.getElementById("duelResultScore").textContent = `${p.name}: ${this.scoreCount} / ${this.queue.length}`;
+      document.getElementById("duelResultDetail").textContent = this.challengerName
+        ? `Reto lanzado por ${this.challengerName}. ¡Comparte tu puntuación!`
+        : "¡Ronda de duelo completada!";
+      return;
+    }
+
+    App.logHistory(p, `Completó ronda (${this.scoreCount}/${this.queue.length} aciertos)`);
+    Storage.save(App.state);
+    this.quit();
+  },
+
+  shareDuelResult() {
+    const p = App.getActive();
+    const msg = `⚔️ Duelo TerraQuest: ${p.name} ha logrado ${this.scoreCount}/${this.queue.length} aciertos.`;
+    if (navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
+    alert(msg);
+  },
+
+  rematchDuel() {
+    if (this.turnDuelData) {
+      this.startTurnDuel(this.turnDuelData.pool, this.turnDuelData.player1, this.turnDuelData.player2);
+    } else if (this.queue.length) {
+      this.startCustomQueue(this.queue, true, this.challengerName);
+    } else {
+      this.quit();
+    }
   }
 };
 
-
-
-const GeoBit = {
-  stateTimer: null,
-
-  setEmotion(emotion, duration = 850) {
-    const rigs = [
-      document.getElementById("geobitHomeRig"),
-      document.getElementById("geobitQuizRig")
-    ].filter(Boolean);
-
-    clearTimeout(this.stateTimer);
-    rigs.forEach(rig => {
-      rig.classList.remove("state-poke", "state-happy", "state-sad");
-      void rig.offsetWidth;
-      rig.classList.add(`state-${emotion}`);
-    });
-
-    this.stateTimer = setTimeout(() => {
-      rigs.forEach(rig => rig.classList.remove("state-poke", "state-happy", "state-sad"));
-    }, duration);
-  },
-
-  setMusicMode(isOn) {
-    const homeRig = document.getElementById("geobitHomeRig");
-    if (homeRig) homeRig.classList.toggle("state-music", Boolean(isOn));
-  },
-
-  lean(dx) {
-    const homeRig = document.getElementById("geobitHomeRig");
-    if (!homeRig) return;
-    homeRig.classList.remove("lean-left", "lean-right");
-    if (dx < -2) homeRig.classList.add("lean-left");
-    else if (dx > 2) homeRig.classList.add("lean-right");
-  },
-
-  clearLean() {
-    const homeRig = document.getElementById("geobitHomeRig");
-    if (homeRig) homeRig.classList.remove("lean-left", "lean-right");
-  },
-
-  poke() {
-    this.setEmotion("poke", 600);
-    AudioEngine.playTone(true);
-    UI.cycleGeoBitTip();
-  }
-};
-
+/* ==========================================================================
+   EFECTOS VISUALES (XP FLOTANTE Y CONFETI)
+   ========================================================================== */
 const FX = {
   spawnXpFloat(text) {
     const layer = document.getElementById("xpFloatLayer");
@@ -1389,10 +1762,10 @@ const FX = {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const colors = ["#e06d3b", "#eab308", "#2a7f62", "#2563eb", "#ec4899"];
-    const pieces = Array.from({ length: 55 }, () => ({
+    const pieces = Array.from({ length: 60 }, () => ({
       x: w * 0.5 + (Math.random() - 0.5) * 140,
-      y: h * 0.38,
-      vx: (Math.random() - 0.5) * 9,
+      y: h * 0.36,
+      vx: (Math.random() - 0.5) * 10,
       vy: -4 - Math.random() * 7,
       size: 6 + Math.random() * 5,
       color: colors[Math.floor(Math.random() * colors.length)],
@@ -1423,34 +1796,12 @@ const FX = {
   }
 };
 
+/* ==========================================================================
+   INTERFAZ Y MODALES (TEMAS, TRAYECTORIA, PERFILES, TORNEOS, ADMIN, TUTORIAL ?)
+   ========================================================================== */
 const UI = {
-  chosenAvatar: "GEOBIT",
-  tipIdx: 0,
-  tips: {
-    es: [
-      "¡Hola! Soy Geo-Bit. Toca un país o pulsa Jugar para explorar el mundo.",
-      "💡 Consejo: En Explorar puedes hacer zoom con los dedos y marcar ciudades visitadas.",
-      "🎵 Activa Flow Music arriba para estudiar geografía con música Lo-Fi relajante.",
-      "🖼️ Exporta tu Postal PNG en Explorar para guardar el recuerdo de vuestros viajes."
-    ],
-    en: [
-      "Hi! I'm Geo-Bit. Tap any country or press Play to explore the world.",
-      "💡 Tip: In Explore you can pinch to zoom and pin your visited cities.",
-      "🎵 Turn on Flow Music at the top for relaxing Lo-Fi study beats.",
-      "🖼️ Export your PNG Postcard in Explore to save your family travel memories."
-    ]
-  },
-
-  refreshGeoBitTip() {
-    const list = this.tips[App.state.lang] || this.tips.es;
-    document.getElementById("geobitTip").textContent = list[this.tipIdx % list.length];
-  },
-
-  cycleGeoBitTip() {
-    const list = this.tips[App.state.lang] || this.tips.es;
-    this.tipIdx = (this.tipIdx + 1) % list.length;
-    document.getElementById("geobitTip").textContent = list[this.tipIdx];
-  },
+  chosenAvatar: "c1",
+  tutStep: 0,
 
   showTab(tab) {
     document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
@@ -1459,117 +1810,192 @@ const UI = {
     document.getElementById(`nav-${tab}`).classList.add("active");
     if (tab === "play") Globe3D.resize();
     if (tab === "explore") Explore.redraw();
-  },
-
-  openProfileModal() {
-    const active = App.getActive();
-    const canDelete = App.state.profiles.length > 1;
-    document.getElementById("profileList").innerHTML = App.state.profiles.map(p => `
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; border-radius:12px; background:${p.id === active.id ? "#fef3c7" : "var(--bg)"}; margin-bottom:6px; gap:6px;">
-        <span style="display:inline-flex; align-items:center; gap:6px;">
-          ${App.renderAvatarHtml(p.avatar)} <strong>${escapeHtml(p.name)}</strong> ${p.isKid ? "(👶 <12)" : ""}
-        </span>
-        <div style="display:flex; gap:5px;">
-          <button class="mini-btn" onclick="App.switchProfile('${p.id}')">${App.t("choose")}</button>
-          ${canDelete ? `<button class="mini-btn" style="color:#dc2626;" onclick="App.deleteProfile('${p.id}')">🗑️</button>` : ""}
-        </div>
-      </div>
-    `).join("");
-    document.getElementById("profileModal").classList.add("open");
-  },
-
-  pickAvatar(btn, av) {
-    this.chosenAvatar = av;
-    document.querySelectorAll("#avatarPicker .mini-btn").forEach(b => b.classList.remove("visited-on"));
-    btn.classList.add("visited-on");
+    if (tab === "family") App.renderFamilySection();
   },
 
   closeModal(id) {
     document.getElementById(id).classList.remove("open");
   },
 
-  tutStep: 0,
-  tutSteps: {
-    es: [
-      {
-        icon: "🌍",
-        title: "¡Bienvenido a TerraQuest!",
-        body: "Soy Geo-Bit, tu guía de expedición. Gira el globo 3D con el dedo o toca cualquier país para descubrirlo al instante."
-      },
-      {
-        icon: "🎮",
-        title: "5 Modos de Juego y Duelos",
-        body: "Elige entre Clásico, Banderas, Capitales, Siluetas o 3 Vidas. Gana +15 XP por cada acierto o reta a tu familia con un enlace de duelo."
-      },
-      {
-        icon: "🛂",
-        title: "Pasaporte y Ciudades Visitadas",
-        body: "En la pestaña Explorar haz zoom sobre cualquier país, marca tus destinos visitados o deseados y añade cada ciudad donde hayas estado."
-      },
-      {
-        icon: "🏆",
-        title: "Perfiles Familiares y Postal PNG",
-        body: "Crea un perfil para cada miembro de la familia (con modo adaptado <12 años) y exporta una Postal PNG con todos vuestros viajes."
-      }
-    ],
-    en: [
-      {
-        icon: "🌍",
-        title: "Welcome to TerraQuest!",
-        body: "I'm Geo-Bit, your expedition guide. Spin the 3D globe with your finger or tap any country to inspect it right away."
-      },
-      {
-        icon: "🎮",
-        title: "5 Game Modes & Family Duels",
-        body: "Choose Classic, Flags, Capitals, Silhouettes, or 3 Lives. Earn +15 XP per correct answer or challenge your family with a duel link."
-      },
-      {
-        icon: "🛂",
-        title: "Passport & Visited Cities",
-        body: "In the Explore tab, zoom into any country, mark visited or wishlist destinations, and pin every city you've explored."
-      },
-      {
-        icon: "🏆",
-        title: "Family Profiles & PNG Postcard",
-        body: "Create a profile for each family member (including an adapted <12 kids mode) and export a PNG Postcard of your travels."
-      }
-    ]
+  openThemeModal() {
+    this.renderThemeGrid();
+    document.getElementById("themeModal").classList.add("open");
   },
 
-  openTutorial(manual = false) {
+  renderThemeGrid() {
+    const grid = document.getElementById("themeSelectorGrid");
+    if (!grid) return;
+    grid.innerHTML = THEMES.map(t => `
+      <div class="theme-card-opt ${App.state.theme === t.id ? "active" : ""}" onclick="App.setTheme('${t.id}')">
+        <div style="font-size:0.95rem; margin-bottom:3px;">${t.name}</div>
+        <div style="font-size:0.72rem; opacity:0.85; font-weight:600;">${t.desc}</div>
+      </div>
+    `).join("");
+  },
+
+  openTrajectoryModal() {
+    const p = App.getActive();
+    const isEs = App.state.lang === "es";
+    document.getElementById("trajModalTitle").textContent = isEs
+      ? `🏅 Trayectoria e Insignias de ${p.name}`
+      : `🏅 ${p.name}'s Trajectory & Badges`;
+
+    document.getElementById("badgesGrid").innerHTML = BADGE_DEFS.map(b => {
+      const unlocked = b.check(p);
+      return `
+        <div class="badge-slot ${unlocked ? "" : "locked"}">
+          <div class="clay-badge-img ${b.sprite}"></div>
+          <div>${isEs ? b.es : b.en}</div>
+        </div>
+      `;
+    }).join("");
+
+    document.getElementById("framePickerRow").innerHTML = FRAME_DEFS.map(fr => {
+      const unlocked = p.xp >= fr.minXp;
+      return `
+        <button class="mini-btn ${p.frame === fr.id ? "visited-on" : ""}" ${unlocked ? "" : "disabled"}
+          onclick="UI.selectFrame('${fr.id}')">
+          ${unlocked ? "🖼️" : "🔒"} ${isEs ? fr.es : fr.en} (${fr.minXp} XP)
+        </button>
+      `;
+    }).join("");
+
+    const hist = p.history || [];
+    document.getElementById("trajectoryTimeline").innerHTML = hist.length
+      ? hist.map(h => `
+          <div class="traj-entry">
+            <div class="traj-date">${escapeHtml(h.date)}</div>
+            <div>${escapeHtml(h.text)}</div>
+          </div>
+        `).join("")
+      : `<div style="font-size:0.8rem; color:var(--muted);">Juega tu primera ronda o visita un país para registrar tu trayectoria.</div>`;
+
+    document.getElementById("trajectoryModal").classList.add("open");
+  },
+
+  selectFrame(frameId) {
+    const p = App.getActive();
+    p.frame = frameId;
+    Storage.save(App.state);
+    App.syncHeader();
+    this.openTrajectoryModal();
+  },
+
+  openProfileModal() {
+    const active = App.getActive();
+    document.getElementById("profileList").innerHTML = App.state.profiles.map(p => {
+      const isCurrent = p.id === active.id;
+      const isNwaps = p.name.toLowerCase() === "nwaps";
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; border-radius:12px; background:${isCurrent ? "var(--surface-soft)" : "var(--bg)"}; border:1.5px solid var(--border); margin-bottom:6px; gap:6px;">
+          <span style="display:inline-flex; align-items:center; gap:7px;">
+            ${App.renderAvatarNode(p.avatar, false)}
+            <strong>${escapeHtml(p.name)}</strong>
+            ${isNwaps ? '<span class="admin-tag">ADMIN</span>' : ""}
+            ${p.isKid ? "👶" : ""}
+          </span>
+          <div style="display:flex; gap:5px;">
+            <button class="mini-btn ${isCurrent ? "visited-on" : ""}" onclick="App.switchProfile('${p.id}')">
+              ${isCurrent ? "Activo" : "🔒 Entrar"}
+            </button>
+            ${!isNwaps && App.state.profiles.length > 1 ? `<button class="mini-btn" style="color:#dc2626;" onclick="App.deleteProfile('${p.id}')">🗑️</button>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    document.getElementById("avatarPicker").innerHTML = AVATAR_OPTIONS.map(av => `
+      <button type="button" class="av-pick-btn ${this.chosenAvatar === av.id ? "selected" : ""}" title="${av.label}"
+        onclick="UI.pickAvatar(this, '${av.id}')">
+        ${App.renderAvatarNode(av.id, false)}
+      </button>
+    `).join("");
+
+    document.getElementById("profileModal").classList.add("open");
+  },
+
+  pickAvatar(btn, avId) {
+    this.chosenAvatar = avId;
+    document.querySelectorAll("#avatarPicker .av-pick-btn").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+  },
+
+  toggleTeamForm() {
+    const box = document.getElementById("teamCreateBox");
+    const open = box.style.display === "none";
+    box.style.display = open ? "block" : "none";
+    if (open) {
+      document.getElementById("teamMembersCheckboxes").innerHTML = App.state.profiles.map(p => `
+        <label style="font-size:0.82rem; display:inline-flex; align-items:center; gap:4px; background:var(--surface); padding:4px 8px; border-radius:8px; border:1px solid var(--border);">
+          <input type="checkbox" value="${p.id}" /> ${escapeHtml(p.name)}
+        </label>
+      `).join("");
+    }
+  },
+
+  openTournamentModal(editId = "") {
+    document.getElementById("editTourneyId").value = editId;
+    const existing = editId ? App.state.tournaments.find(t => t.id === editId) : null;
+    document.getElementById("tourneyNameInput").value = existing ? existing.name : "";
+    document.getElementById("tourneyModeSelect").value = existing ? existing.mode : "classic";
+    document.getElementById("tourneyRoundsSelect").value = existing ? String(existing.rounds) : "8";
+
+    const options = [
+      ...App.state.profiles.map(p => p.name),
+      ...App.state.teams.map(t => t.name)
+    ];
+    document.getElementById("tourneyParticipantsList").innerHTML = options.map(label => {
+      const checked = existing ? (label in (existing.scores || {})) : true;
+      return `
+        <label style="font-size:0.82rem; display:inline-flex; align-items:center; gap:4px; background:var(--surface-soft); padding:4px 8px; border-radius:8px; border:1px solid var(--border);">
+          <input type="checkbox" value="${escapeHtml(label)}" ${checked ? "checked" : ""} /> ${escapeHtml(label)}
+        </label>
+      `;
+    }).join("");
+
+    document.getElementById("tournamentModal").classList.add("open");
+  },
+
+  openAdminModal() {
+    if (!App.isAdmin()) return;
+    document.getElementById("adminDefaultTheme").value = App.state.theme;
+    document.getElementById("adminXpPerHit").value = App.state.xpPerHit || 15;
+    document.getElementById("adminQuestionsPerRound").value = App.state.questionsPerRound || 8;
+    document.getElementById("adminModal").classList.add("open");
+  },
+
+  tutSteps: [
+    { icon: "🌍", title: "1. Globo 3D y Geo-Bit", body: "Gira el globo con el dedo o toca cualquier país para explorarlo. Pulsa sobre Geo-Bit para recibir pistas y curiosidades." },
+    { icon: "🎮", title: "2. Modos y Música por Modo", body: "Cada modo (Clásico, Banderas, Capitales, Siluetas, 3 Vidas) tiene su propia melodía de aventura. Al responder verás siempre un dato curioso." },
+    { icon: "📍", title: "3. Pasaporte y Ciudades Reales", body: "En Explorar puedes marcar países visitados (incluida Groenlandia) y escribir ciudades reales para colocar su chincheta exacta." },
+    { icon: "🏆", title: "4. Familia, Equipos y Torneos", body: "Compite en el ranking con flechas de subida/bajada, crea equipos, organiza torneos y personaliza el estilo visual de toda la app." }
+  ],
+
+  openTutorial() {
     this.tutStep = 0;
     this.renderTutorialStep();
     document.getElementById("tutorialModal").classList.add("open");
   },
 
   renderTutorialStep() {
-    const lang = App.state.lang;
-    const steps = this.tutSteps[lang] || this.tutSteps.es;
-    const cur = steps[this.tutStep];
-    document.getElementById("tutStepBadge").textContent = App.t("tutStepOf")
-      .replace("{cur}", this.tutStep + 1)
-      .replace("{tot}", steps.length);
+    const cur = this.tutSteps[this.tutStep];
+    document.getElementById("tutStepBadge").textContent = `Paso ${this.tutStep + 1} de ${this.tutSteps.length}`;
     document.getElementById("tutVisualIcon").textContent = cur.icon;
     document.getElementById("tutTitle").textContent = cur.title;
     document.getElementById("tutBody").textContent = cur.body;
-    document.getElementById("tutSkipBtn").textContent = App.t("tutSkip");
-    document.getElementById("tutPrevBtn").textContent = App.t("tutPrev");
     document.getElementById("tutPrevBtn").style.visibility = this.tutStep === 0 ? "hidden" : "visible";
-    document.getElementById("tutNextBtn").textContent =
-      this.tutStep === steps.length - 1 ? App.t("tutFinish") : App.t("tutNext");
-
-    document.getElementById("tutDots").innerHTML = steps.map((_, idx) =>
-      `<span class="tut-dot ${idx === this.tutStep ? "active" : ""}"></span>`
+    document.getElementById("tutNextBtn").textContent = this.tutStep === this.tutSteps.length - 1 ? "¡Listo! 🚀" : "Siguiente →";
+    document.getElementById("tutDots").innerHTML = this.tutSteps.map((_, i) =>
+      `<span class="tut-dot ${i === this.tutStep ? "active" : ""}"></span>`
     ).join("");
   },
 
   nextTutorialStep() {
-    const steps = this.tutSteps[App.state.lang] || this.tutSteps.es;
-    if (this.tutStep < steps.length - 1) {
+    if (this.tutStep < this.tutSteps.length - 1) {
       this.tutStep++;
       this.renderTutorialStep();
     } else {
-      this.closeTutorial();
+      this.closeModal("tutorialModal");
     }
   },
 
@@ -1578,12 +2004,6 @@ const UI = {
       this.tutStep--;
       this.renderTutorialStep();
     }
-  },
-
-  closeTutorial() {
-    App.state.tutorialSeen = true;
-    Storage.save(App.state);
-    this.closeModal("tutorialModal");
   }
 };
 

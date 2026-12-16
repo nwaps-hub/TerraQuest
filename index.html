@@ -12,6 +12,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
   <script defer src="data.js"></script>
+  <script defer src="spain_data.js"></script>
   <script defer src="audio.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -295,8 +296,15 @@
 <div class="modal-backdrop" id="trajectoryModal" onclick="if(event.target===this) UI.closeModal('trajectoryModal')">
   <div class="modal-card pop-in">
     <h3 style="margin-top:0;" id="trajModalTitle">🏅 Trayectoria e Insignias</h3>
-    <div style="font-weight:800; font-size:0.88rem; margin-bottom:6px;">🎖️ Insignias Desbloqueables</div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <span style="font-weight:800; font-size:0.88rem;">🎖️ Insignias Desbloqueables</span>
+      <span class="tut-badge" id="badgesCountPill">0 / 12</span>
+    </div>
+    <p style="font-size:0.78rem; color:var(--muted); margin:0 0 8px;" id="badgesHelpHint">
+      Toca cualquier insignia (desbloqueada o pendiente) para ver su requisito y tu progreso actual.
+    </p>
     <div class="badges-grid" id="badgesGrid"></div>
+    <div id="badgeDetailBox" class="feedback-panel" style="display:none; margin-top:8px;"></div>
 
     <div style="font-weight:800; font-size:0.88rem; margin:12px 0 6px;">🖼️ Marcos de Avatar (Personalización)</div>
     <div style="display:flex; gap:6px; flex-wrap:wrap;" id="framePickerRow"></div>

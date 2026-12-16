@@ -46,15 +46,90 @@ const AVATAR_OPTIONS = [
 ];
 
 const BADGE_DEFS = [
-  { id: "first_step",  sprite: "bg-0", es: "Primer Rumbo",       en: "First Bearing",    check: p => p.xp >= 15 },
-  { id: "traveler_5",  sprite: "bg-1", es: "5 Países",           en: "5 Countries",      check: p => p.visited.length >= 5 },
-  { id: "traveler_15", sprite: "bg-2", es: "Pasaporte Activo",   en: "Active Passport",  check: p => p.visited.length >= 15 },
-  { id: "city_pin_5",  sprite: "bg-3", es: "5 Ciudades",         en: "5 Cities Pinned",  check: p => Object.values(p.cities || {}).reduce((a, b) => a + b.length, 0) >= 5 },
-  { id: "streak_5",    sprite: "bg-6", es: "Racha x5",           en: "5x Streak",        check: p => (p.bestStreak || p.streak) >= 5 },
-  { id: "streak_10",   sprite: "bg-8", es: "Mente Brillante",    en: "Brilliant Mind",   check: p => (p.bestStreak || p.streak) >= 10 },
-  { id: "duelist",     sprite: "bg-7", es: "Duelista Familiar",  en: "Family Duelist",   check: p => (p.duelWins || 0) >= 1 },
-  { id: "xp_300",      sprite: "bg-4", es: "Explorador Experto", en: "Expert Explorer",  check: p => p.xp >= 300 },
-  { id: "xp_1000",     sprite: "bg-5", es: "Leyenda del Atlas",  en: "Atlas Legend",     check: p => p.xp >= 1000 }
+  {
+    id: "first_step", sprite: "bg-0",
+    es: "Primer Rumbo", en: "First Bearing",
+    reqEs: "Consigue tus primeros 15 XP", reqEn: "Earn your first 15 XP",
+    prog: p => ({ cur: Math.min(p.xp, 15), max: 15 }),
+    check: p => p.xp >= 15
+  },
+  {
+    id: "traveler_5", sprite: "bg-1",
+    es: "5 Países", en: "5 Countries",
+    reqEs: "Marca 5 países visitados en Explorar", reqEn: "Mark 5 visited countries in Explore",
+    prog: p => ({ cur: Math.min(p.visited.length, 5), max: 5 }),
+    check: p => p.visited.length >= 5
+  },
+  {
+    id: "traveler_15", sprite: "bg-2",
+    es: "Pasaporte Activo", en: "Active Passport",
+    reqEs: "Marca 15 países visitados", reqEn: "Mark 15 visited countries",
+    prog: p => ({ cur: Math.min(p.visited.length, 15), max: 15 }),
+    check: p => p.visited.length >= 15
+  },
+  {
+    id: "city_pin_5", sprite: "bg-3",
+    es: "5 Ciudades", en: "5 Cities Pinned",
+    reqEs: "Añade 5 ciudades en el mapa", reqEn: "Pin 5 cities on the map",
+    prog: p => ({ cur: Math.min(Object.values(p.cities || {}).reduce((a, b) => a + b.length, 0), 5), max: 5 }),
+    check: p => Object.values(p.cities || {}).reduce((a, b) => a + b.length, 0) >= 5
+  },
+  {
+    id: "streak_5", sprite: "bg-6",
+    es: "Racha x5", en: "5x Streak",
+    reqEs: "Acierta 5 preguntas seguidas", reqEn: "Answer 5 questions in a row",
+    prog: p => ({ cur: Math.min(Math.max(p.bestStreak || 0, p.streak || 0), 5), max: 5 }),
+    check: p => (p.bestStreak || p.streak) >= 5
+  },
+  {
+    id: "streak_10", sprite: "bg-8",
+    es: "Mente Brillante", en: "Brilliant Mind",
+    reqEs: "Acierta 10 preguntas seguidas", reqEn: "Answer 10 questions in a row",
+    prog: p => ({ cur: Math.min(Math.max(p.bestStreak || 0, p.streak || 0), 10), max: 10 }),
+    check: p => (p.bestStreak || p.streak) >= 10
+  },
+  {
+    id: "duelist", sprite: "bg-7",
+    es: "Duelista Familiar", en: "Family Duelist",
+    reqEs: "Gana 1 duelo contra un familiar", reqEn: "Win 1 duel against a family member",
+    prog: p => ({ cur: Math.min(p.duelWins || 0, 1), max: 1 }),
+    check: p => (p.duelWins || 0) >= 1
+  },
+  {
+    id: "spain_starter", sprite: "bg-2",
+    es: "Ruta Ibérica", en: "Iberian Route",
+    reqEs: "Acierta 5 preguntas en Especial España", reqEn: "Score 5 hits in Spain Special",
+    prog: p => ({ cur: Math.min(p.spainHits || 0, 5), max: 5 }),
+    check: p => (p.spainHits || 0) >= 5
+  },
+  {
+    id: "spain_summit", sprite: "bg-0",
+    es: "Cumbres y Ríos", en: "Peaks & Rivers",
+    reqEs: "Acierta 15 preguntas en Especial España", reqEn: "Score 15 hits in Spain Special",
+    prog: p => ({ cur: Math.min(p.spainHits || 0, 15), max: 15 }),
+    check: p => (p.spainHits || 0) >= 15
+  },
+  {
+    id: "spain_master", sprite: "bg-5",
+    es: "Maestro de España", en: "Spain Master",
+    reqEs: "Acierta 30 preguntas en Especial España", reqEn: "Score 30 hits in Spain Special",
+    prog: p => ({ cur: Math.min(p.spainHits || 0, 30), max: 30 }),
+    check: p => (p.spainHits || 0) >= 30
+  },
+  {
+    id: "xp_300", sprite: "bg-4",
+    es: "Explorador Experto", en: "Expert Explorer",
+    reqEs: "Alcanza 300 XP acumulados", reqEn: "Reach 300 total XP",
+    prog: p => ({ cur: Math.min(p.xp, 300), max: 300 }),
+    check: p => p.xp >= 300
+  },
+  {
+    id: "xp_1000", sprite: "bg-5",
+    es: "Leyenda del Atlas", en: "Atlas Legend",
+    reqEs: "Alcanza 1.000 XP acumulados", reqEn: "Reach 1,000 total XP",
+    prog: p => ({ cur: Math.min(p.xp, 1000), max: 1000 }),
+    check: p => p.xp >= 1000
+  }
 ];
 
 const FRAME_DEFS = [
@@ -119,6 +194,7 @@ const Storage = {
       streak: Number.isFinite(Number(p && p.streak)) ? Number(p.streak) : 0,
       bestStreak: Number.isFinite(Number(p && p.bestStreak)) ? Number(p.bestStreak) : 0,
       duelWins: Number.isFinite(Number(p && p.duelWins)) ? Number(p.duelWins) : 0,
+      spainHits: Number.isFinite(Number(p && p.spainHits)) ? Number(p.spainHits) : 0,
       lastRank: Number.isFinite(Number(p && p.lastRank)) ? Number(p.lastRank) : idx + 1,
       visited: Array.isArray(p && p.visited) ? p.visited.filter(x => typeof x === "string") : [],
       wish: Array.isArray(p && p.wish) ? p.wish.filter(x => typeof x === "string") : [],
@@ -391,6 +467,8 @@ const App = {
     const isEs = this.state.lang === "es";
     const modes = [
       { id: "classic",    sprite: "ti-globe",  label: isEs ? "Clásico" : "Classic" },
+      { id: "locate",     sprite: "ti-map",    label: isEs ? "📍 Ubicar" : "📍 Locate" },
+      { id: "spain",      sprite: "ti-map",    label: isEs ? "🇪🇸 España" : "🇪🇸 Spain" },
       { id: "flags",      sprite: "ti-flag",   label: isEs ? "Banderas" : "Flags" },
       { id: "capitals",   sprite: "ti-temple", label: isEs ? "Capitales" : "Capitals" },
       { id: "silhouette", sprite: "ti-map",    label: isEs ? "Siluetas" : "Silhouettes" },
@@ -415,6 +493,13 @@ const App = {
       isEs ? `🎯 Meta familiar: ${totalVisited} / ${COUNTRIES.length} países descubiertos` : `🎯 Family goal: ${totalVisited} / ${COUNTRIES.length} countries discovered`;
     document.getElementById("reviewMistakesBtn").textContent =
       isEs ? `🧠 Repasar fallos (${(p.mistakes || []).length})` : `🧠 Review mistakes (${(p.mistakes || []).length})`;
+    const unlockedCount = BADGE_DEFS.filter(b => b.check(p)).length;
+    const trajBtn = document.getElementById("trajectoryOpenBtn");
+    if (trajBtn) {
+      trajBtn.textContent = isEs
+        ? `🏅 Insignias (${unlockedCount}/${BADGE_DEFS.length}) & Trayectoria`
+        : `🏅 Badges (${unlockedCount}/${BADGE_DEFS.length}) & Trajectory`;
+    }
   },
 
   /* ---------------- PERFILES CON CONTRASEÑA ---------------- */
@@ -1463,15 +1548,106 @@ const Game = {
     GeoBit.quizSay(`🏟️ Torneo "${tr.name}" en juego para ${App.getActive().name}!`);
   },
 
+
+  buildSpainQuestions(count) {
+    if (typeof SPAIN_DATA === "undefined") return [];
+    const lang = App.state.lang;
+    const isEs = lang === "es";
+    const bank = [];
+
+    // 1. Comunidades Autónomas y sus capitales
+    SPAIN_DATA.communities.filter(c => c.provinces.length > 0).forEach(comm => {
+      const others = SPAIN_DATA.communities.filter(o => o.id !== comm.id && o.provinces.length > 0)
+        .sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpain: true,
+        topic: isEs ? "🏛️ Comunidades y Capitales" : "🏛️ Regions & Capitals",
+        icon: "🇪🇸",
+        prompt: isEs ? `¿Cuál es la capital autonómica de ${comm.es}?` : `What is the regional capital of ${comm.en}?`,
+        correctLabel: isEs ? comm.capEs : comm.capEn,
+        options: [isEs ? comm.capEs : comm.capEn, ...others.map(o => isEs ? o.capEs : o.capEn)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? comm.factEs : comm.factEn
+      });
+
+      // Provincia -> Comunidad Autónoma
+      const prov = comm.provinces[Math.floor(Math.random() * comm.provinces.length)];
+      if (prov && prov !== comm.es) {
+        bank.push({
+          isSpain: true,
+          topic: isEs ? "🗺️ Provincias de España" : "🗺️ Provinces of Spain",
+          icon: "📍",
+          prompt: isEs ? `¿A qué Comunidad Autónoma pertenece la provincia de ${prov}?` : `Which Autonomous Community does the province of ${prov} belong to?`,
+          correctLabel: isEs ? comm.es : comm.en,
+          options: [isEs ? comm.es : comm.en, ...others.map(o => isEs ? o.es : o.en)].sort(() => Math.random() - 0.5),
+          funFact: isEs ? comm.factEs : comm.factEn
+        });
+      }
+    });
+
+    // 2. Relieve y Sistemas Montañosos
+    SPAIN_DATA.mountains.forEach(mt => {
+      const others = SPAIN_DATA.mountains.filter(o => o.nameEs !== mt.nameEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpain: true,
+        topic: isEs ? "🏔️ Relieve y Cumbres" : "🏔️ Relief & Peaks",
+        icon: "🏔️",
+        prompt: isEs
+          ? `¿En qué cordillera o sistema montañoso se encuentra el pico ${mt.nameEs} (${mt.height.toLocaleString("es-ES")} m)?`
+          : `Which mountain range is ${mt.nameEn} (${mt.height} m) located in?`,
+        correctLabel: isEs ? mt.systemEs : mt.systemEn,
+        options: Array.from(new Set([isEs ? mt.systemEs : mt.systemEn, ...others.map(o => isEs ? o.systemEs : o.systemEn)])).slice(0, 4).sort(() => Math.random() - 0.5),
+        funFact: isEs ? mt.factEs : mt.factEn
+      });
+    });
+
+    // 3. Ríos y Vertientes
+    SPAIN_DATA.rivers.forEach(rv => {
+      const others = SPAIN_DATA.rivers.filter(o => o.nameEs !== rv.nameEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpain: true,
+        topic: isEs ? "🌊 Hidrografía y Ríos" : "🌊 Rivers & Watersheds",
+        icon: "🌊",
+        prompt: isEs
+          ? `¿Dónde desemboca el río ${rv.nameEs} (${rv.length} km)?`
+          : `Where does the ${rv.nameEn} River (${rv.length} km) flow into?`,
+        correctLabel: rv.mouthEs,
+        options: [rv.mouthEs, ...others.map(o => o.mouthEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rv.factEs : rv.factEn
+      });
+    });
+
+    // 4. Costas, Cabos e Hitos singulares
+    SPAIN_DATA.landmarks.forEach(lm => {
+      const others = SPAIN_DATA.landmarks.filter(o => o.nameEs !== lm.nameEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpain: true,
+        topic: isEs ? "🧭 Costas y Puntos Clave" : "🧭 Coasts & Landmarks",
+        icon: "🧭",
+        prompt: isEs
+          ? `¿Dónde se sitúa "${lm.nameEs}" (${lm.typeEs})?`
+          : `Where is "${lm.nameEn}" (${lm.typeEn}) located?`,
+        correctLabel: lm.regionEs,
+        options: [lm.regionEs, ...others.map(o => o.regionEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? lm.factEs : lm.factEn
+      });
+    });
+
+    return bank.sort(() => Math.random() - 0.5).slice(0, count);
+  },
+
   start(overrideMode) {
     const mode = overrideMode || this.selectedMode;
     this.selectedMode = mode;
     const p = App.getActive();
     let pool = App.getCatalog();
-    if (mode === "review" && (p.mistakes || []).length) {
-      pool = COUNTRIES.filter(c => p.mistakes.includes(c.iso));
+    if (mode === "spain") {
+      this.queue = this.buildSpainQuestions(App.state.questionsPerRound || 8);
+    } else {
+      if (mode === "review" && (p.mistakes || []).length) {
+        pool = COUNTRIES.filter(c => p.mistakes.includes(c.iso));
+      }
+      this.queue = [...pool].sort(() => Math.random() - 0.5).slice(0, App.state.questionsPerRound || 8);
     }
-    this.queue = [...pool].sort(() => Math.random() - 0.5).slice(0, App.state.questionsPerRound || 8);
     this.idx = 0;
     this.lives = 3;
     this.scoreCount = 0;
@@ -1502,6 +1678,36 @@ const Game = {
     AudioEngine.setModeTrack("main");
     App.updateStatsDrawer();
     App.renderFamilySection();
+  },
+
+  renderLocateMapSvg(country) {
+    const rawFeat = App.worldFeatures.find(f => String(f.id).padStart(3, "0") === country.num);
+    if (!App.worldFeatures.length || !window.d3) {
+      return `<div class="locate-map-box" style="display:flex;align-items:center;justify-content:center;font-weight:900;color:#1e3a8a;">📍 ${country.lat.toFixed(1)}°, ${country.lon.toFixed(1)}°</div>`;
+    }
+    const w = 360, h = 185;
+    const proj = d3.geoNaturalEarth1().scale(72).translate([w / 2, h / 2 + 8]);
+    const path = d3.geoPath().projection(proj);
+    const pt = proj([country.lon, country.lat]) || [w / 2, h / 2];
+
+    const pathsHtml = App.worldFeatures.map(f => {
+      const numId = String(f.id).padStart(3, "0");
+      const isTarget = numId === country.num || (country.iso === "DNK" && numId === "304");
+      const fill = isTarget ? "#e06d3b" : "#cbd5e1";
+      const stroke = isTarget ? "#7c2d12" : "#94a3b8";
+      const sw = isTarget ? 1.2 : 0.4;
+      const d = path(f) || "";
+      return `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />`;
+    }).join("");
+
+    return `<div class="locate-map-box">
+      <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+        <rect width="${w}" height="${h}" fill="#dbeafe" />
+        ${pathsHtml}
+        <circle class="locate-pin-pulse" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="8" fill="#ef4444" />
+        <circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="3.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.3" />
+      </svg>
+    </div>`;
   },
 
   renderSilhouetteSvg(country) {
@@ -1538,8 +1744,28 @@ const Game = {
     const current = this.queue[this.idx];
     const lang = App.state.lang;
     const p = App.getActive();
+
+    if (current && current.isSpain) {
+      document.getElementById("quizProgress").textContent = `${this.idx + 1} / ${this.queue.length}`;
+      document.getElementById("quizProgressFill").style.width = `${Math.round((this.idx / Math.max(1, this.queue.length)) * 100)}%`;
+      document.getElementById("quizLives").textContent = "🇪🇸";
+      const comboEl = document.getElementById("quizComboBadge");
+      if (comboEl) {
+        comboEl.style.display = p.streak >= 2 ? "inline-block" : "none";
+        comboEl.textContent = `🔥 x${p.streak}`;
+      }
+      const media = document.getElementById("quizMedia");
+      media.innerHTML = `<div><span class="spain-topic-pill">${escapeHtml(current.topic)}</span><div class="flag-display">${current.icon}</div></div>`;
+      document.getElementById("quizPrompt").textContent = current.prompt;
+      GeoBit.quizSay(lang === "es" ? "¡Expedición por España! Demuestra cuánto conoces nuestra geografía." : "Spain Expedition! Show how well you know Spain's geography.");
+      document.getElementById("quizOptions").innerHTML = current.options.map(optLabel =>
+        `<button class="opt-btn" data-label="${escapeHtml(optLabel)}" onclick="Game.answerSpain('${escapeHtml(optLabel).replace(/'/g, "\'")}', this)">${escapeHtml(optLabel)}</button>`
+      ).join("");
+      return;
+    }
+
     const mode = (this.isDuel || this.selectedMode === "classic")
-      ? ["flags", "capitals", "silhouette"][this.idx % 3]
+      ? ["flags", "capitals", "silhouette", "locate"][this.idx % 4]
       : this.selectedMode;
 
     document.getElementById("quizProgress").textContent = `${this.idx + 1} / ${this.queue.length}`;
@@ -1564,6 +1790,10 @@ const Game = {
       media.innerHTML = `<div class="silhouette-box">${this.renderSilhouetteSvg(current)}</div>`;
       prompt.textContent = lang === "es" ? "¿Qué país tiene esta silueta?" : "Which country matches this silhouette?";
       GeoBit.quizSay(lang === "es" ? "¿Reconoces este contorno en el mapa mundial?" : "Do you recognize this outline on the world map?");
+    } else if (mode === "locate") {
+      media.innerHTML = this.renderLocateMapSvg(current);
+      prompt.textContent = lang === "es" ? "¿Qué país está señalado en el mapa?" : "Which country is highlighted on the map?";
+      GeoBit.quizSay(lang === "es" ? "Fíjate en el continente y la chincheta roja pulsante." : "Look at the continent and the pulsing red pin.");
     } else {
       media.innerHTML = `<div class="flag-display">${current.flag}</div>`;
       prompt.textContent = lang === "es" ? `¿Cuál es la capital de ${current.es}?` : `What is the capital of ${current.en}?`;
@@ -1581,6 +1811,52 @@ const Game = {
       const label = askCapitals ? (lang === "es" ? opt.capEs : opt.capEn) : opt[lang];
       return `<button class="opt-btn" data-iso="${opt.iso}" onclick="Game.answer('${opt.iso}', this)">${label}</button>`;
     }).join("");
+  },
+
+
+  answerSpain(chosenLabel, btn) {
+    if (this.locked) return;
+    this.locked = true;
+    const current = this.queue[this.idx];
+    const p = App.getActive();
+    const lang = App.state.lang;
+    const ok = chosenLabel === current.correctLabel;
+
+    document.querySelectorAll("#quizOptions .opt-btn").forEach(b => {
+      if (b.getAttribute("data-label") === current.correctLabel) b.classList.add("correct");
+    });
+
+    const fbBox = document.getElementById("quizFeedbackBox");
+    const fbTitle = document.getElementById("quizFeedback");
+    const fbFact = document.getElementById("quizFunFact");
+    fbBox.style.display = "block";
+    fbFact.textContent = `💡 ${current.funFact}`;
+
+    if (ok) {
+      const xpGain = App.state.xpPerHit || 15;
+      this.scoreCount += 1;
+      p.xp += xpGain;
+      p.streak += 1;
+      p.spainHits = (p.spainHits || 0) + 1;
+      p.bestStreak = Math.max(p.bestStreak || 0, p.streak);
+      AudioEngine.playScoreSound(p.streak);
+      FX.spawnXpFloat(`+${xpGain} XP${p.streak >= 2 ? ` · 🔥x${p.streak}` : ""}`);
+      fbTitle.textContent = lang === "es" ? `✅ ¡Correcto! +${xpGain} XP` : `✅ Correct! +${xpGain} XP`;
+      GeoBit.quizSay(lang === "es" ? "¡Olé! Mira este dato sobre la geografía de España:" : "Awesome! Check out this Spain geography fact:", "joy");
+      this.autoNextTimer = setTimeout(() => this.nextQuestion(), 2200);
+    } else {
+      btn.classList.add("wrong");
+      AudioEngine.playTone(false);
+      p.streak = 0;
+      fbTitle.textContent = lang === "es"
+        ? `❌ La respuesta correcta era: ${current.correctLabel}`
+        : `❌ The correct answer was: ${current.correctLabel}`;
+      GeoBit.quizSay(lang === "es" ? "Toma nota para la próxima parada de la ruta." : "Take note for the next stop on the route.", "sad");
+      this.autoNextTimer = setTimeout(() => this.nextQuestion(), 4500);
+    }
+
+    Storage.save(App.state);
+    App.renderFamilySection();
   },
 
   answer(chosenIso, btn) {
@@ -1833,19 +2109,58 @@ const UI = {
     `).join("");
   },
 
+  inspectBadge(badgeId) {
+    const p = App.getActive();
+    const isEs = App.state.lang === "es";
+    const b = BADGE_DEFS.find(item => item.id === badgeId);
+    if (!b) return;
+    const unlocked = b.check(p);
+    const pr = b.prog ? b.prog(p) : { cur: unlocked ? 1 : 0, max: 1 };
+    const box = document.getElementById("badgeDetailBox");
+    if (!box) return;
+    box.style.display = "block";
+    box.innerHTML = `
+      <div class="feedback-title">${unlocked ? "✅" : "🔒"} ${isEs ? b.es : b.en} (${pr.cur} / ${pr.max})</div>
+      <div class="fun-fact-text">
+        <strong>${isEs ? "Cómo conseguirla:" : "How to unlock:"}</strong> ${isEs ? b.reqEs : b.reqEn}
+      </div>
+    `;
+  },
+
   openTrajectoryModal() {
     const p = App.getActive();
     const isEs = App.state.lang === "es";
+    const unlockedCount = BADGE_DEFS.filter(b => b.check(p)).length;
     document.getElementById("trajModalTitle").textContent = isEs
       ? `🏅 Trayectoria e Insignias de ${p.name}`
       : `🏅 ${p.name}'s Trajectory & Badges`;
+    const pill = document.getElementById("badgesCountPill");
+    if (pill) pill.textContent = `${unlockedCount} / ${BADGE_DEFS.length}`;
+    const detailBox = document.getElementById("badgeDetailBox");
+    if (detailBox) detailBox.style.display = "none";
 
     document.getElementById("badgesGrid").innerHTML = BADGE_DEFS.map(b => {
       const unlocked = b.check(p);
+      const pr = b.prog ? b.prog(p) : { cur: unlocked ? 1 : 0, max: 1 };
+      const pct = Math.min(100, Math.round((pr.cur / Math.max(1, pr.max)) * 100));
+      if (unlocked) {
+        return `
+          <div class="badge-slot unlocked" onclick="UI.inspectBadge('${b.id}')">
+            <div class="clay-badge-img ${b.sprite}"></div>
+            <div>${isEs ? b.es : b.en}</div>
+            <div class="badge-req-hint" style="color:var(--accent);">✓ Conseguida</div>
+          </div>
+        `;
+      }
       return `
-        <div class="badge-slot ${unlocked ? "" : "locked"}">
-          <div class="clay-badge-img ${b.sprite}"></div>
+        <div class="badge-slot locked" onclick="UI.inspectBadge('${b.id}')">
+          <div class="badge-placeholder-box">
+            <div class="clay-badge-img ${b.sprite}"></div>
+            <span class="badge-lock-tag">🔒</span>
+          </div>
           <div>${isEs ? b.es : b.en}</div>
+          <div class="badge-req-hint">${isEs ? b.reqEs : b.reqEn}</div>
+          <div class="badge-mini-bar"><div class="badge-mini-fill" style="width:${pct}%"></div></div>
         </div>
       `;
     }).join("");

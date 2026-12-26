@@ -13,6 +13,12 @@
   <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
   <script defer src="data.js"></script>
   <script defer src="spain_data.js"></script>
+  <script defer src="azores_data.js"></script>
+  <script defer src="usa_data.js"></script>
+  <script defer src="canada_data.js"></script>
+  <script defer src="italy_data.js"></script>
+  <script defer src="japan_data.js"></script>
+  <script defer src="guides_data.js"></script>
   <script defer src="audio.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -91,6 +97,43 @@
         <span class="t-icon ti-game"></span>
         <span id="startPlayText">¡JUGAR AHORA!</span>
       </button>
+
+      <!-- Sección de Especiales Regionales (España, Azores y EE. UU.) -->
+      <div class="specials-box">
+        <div class="specials-title" id="specialsTitle">✨ Especiales Geográficos</div>
+        <div class="specials-grid">
+          <button class="special-card" onclick="Game.start('spain')">
+            <span class="sp-flag">🇪🇸</span>
+            <span class="sp-name">España</span>
+            <span class="sp-sub">CCAA, ríos y picos</span>
+          </button>
+          <button class="special-card" onclick="Game.start('azores')">
+            <span class="sp-flag">🇵🇹</span>
+            <span class="sp-name">Azores</span>
+            <span class="sp-sub">9 islas y volcanes</span>
+          </button>
+          <button class="special-card" onclick="Game.start('usa')">
+            <span class="sp-flag">🇺🇸</span>
+            <span class="sp-name">EE. UU.</span>
+            <span class="sp-sub">Estados, ríos y parques</span>
+          </button>
+          <button class="special-card" onclick="Game.start('canada')">
+            <span class="sp-flag">🇨🇦</span>
+            <span class="sp-name">Canadá</span>
+            <span class="sp-sub">Provincias, lagos y ríos</span>
+          </button>
+          <button class="special-card" onclick="Game.start('italy')">
+            <span class="sp-flag">🇮🇹</span>
+            <span class="sp-name">Italia</span>
+            <span class="sp-sub">Regiones, ríos y Etna</span>
+          </button>
+          <button class="special-card" onclick="Game.start('japan')">
+            <span class="sp-flag">🇯🇵</span>
+            <span class="sp-name">Japón</span>
+            <span class="sp-sub">Islas, Fuji y templos</span>
+          </button>
+        </div>
+      </div>
 
       <!-- Resumen de Nivel, Insignias y Trayectoria -->
       <details class="stats-drawer" open>
@@ -189,6 +232,9 @@
         <button class="zoom-btn" onclick="Explore.resetZoom()" title="Vista mundial">⌂</button>
       </div>
     </div>
+
+    <!-- Ficha fija del país seleccionado al tocar en el mapa -->
+    <div id="countryCardSlot" style="display:none; margin-bottom:10px;"></div>
 
     <input type="search" id="searchInput" class="search-bar" placeholder="🔍 Buscar país, capital o ciudad..." oninput="Explore.renderList()" />
 
@@ -463,6 +509,22 @@
     <div style="display:flex; justify-content:space-between; gap:8px; margin-top:14px;">
       <button class="mini-btn" id="tutPrevBtn" onclick="UI.prevTutorialStep()">← Anterior</button>
       <button class="mini-btn visited-on" id="tutNextBtn" onclick="UI.nextTutorialStep()" style="flex:1;">Siguiente →</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- MODAL: MINI-GUÍA DEL PAÍS ("APRENDE MÁS") -->
+<div class="modal-backdrop" id="guideModal" onclick="if(event.target===this) UI.closeModal('guideModal')">
+  <div class="modal-card pop-in">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h3 style="margin:0;" id="guideModalTitle">📖 Mini-Guía del País</h3>
+      <button class="mini-btn" onclick="UI.closeModal('guideModal')">✕</button>
+    </div>
+    <div id="guideModalBody"></div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+      <button class="mini-btn" onclick="UI.closeModal('guideModal')">Cerrar</button>
+      <button class="mini-btn visited-on" id="guideSpecialBtn" style="display:none;">🚀 Jugar Especial</button>
     </div>
   </div>
 </div>

@@ -468,7 +468,6 @@ const App = {
     const modes = [
       { id: "classic",    sprite: "ti-globe",  label: isEs ? "Clásico" : "Classic" },
       { id: "locate",     sprite: "ti-map",    label: isEs ? "📍 Ubicar" : "📍 Locate" },
-      { id: "spain",      sprite: "ti-map",    label: isEs ? "🇪🇸 España" : "🇪🇸 Spain" },
       { id: "flags",      sprite: "ti-flag",   label: isEs ? "Banderas" : "Flags" },
       { id: "capitals",   sprite: "ti-temple", label: isEs ? "Capitales" : "Capitals" },
       { id: "silhouette", sprite: "ti-map",    label: isEs ? "Siluetas" : "Silhouettes" },
@@ -1131,6 +1130,61 @@ const Explore = {
     return { type: "Feature", geometry: { type: "Polygon", coordinates: bestPoly } };
   },
 
+  renderSelectedCard(iso) {
+    const slot = document.getElementById("countryCardSlot");
+    if (!slot) return;
+    if (!iso) {
+      slot.style.display = "none";
+      slot.innerHTML = "";
+      return;
+    }
+    const meta = COUNTRIES.find(c => c.iso === iso);
+    if (!meta) return;
+    const p = App.getActive();
+    const lang = App.state.lang;
+    const isEs = lang === "es";
+    const g = (typeof COUNTRY_GUIDES !== "undefined" && COUNTRY_GUIDES[iso]) || null;
+    const isVis = p.visited.includes(iso);
+    const isWish = p.wish.includes(iso);
+    const cities = ((p.cities || {})[iso] || []);
+    const contLabel = meta.cont;
+    const popVal = g ? g.pop : (isEs ? "Consultar atlas" : "See atlas");
+    const langVal = g ? (isEs ? g.langEs : g.langEn) : (isEs ? "Según región" : "Regional");
+    const currVal = g ? (isEs ? g.currEs : g.currEn) : "—";
+    const areaVal = g ? g.area : `${meta.lat.toFixed(1)}°, ${meta.lon.toFixed(1)}°`;
+
+    slot.style.display = "block";
+    slot.innerHTML = `
+      <div class="country-spotlight-card">
+        <div class="country-head">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:2rem; line-height:1;">${meta.flag}</span>
+            <div>
+              <strong style="font-size:1.06rem;">${meta[lang]}</strong>
+              <div style="font-size:0.78rem; color:var(--muted);">🏛️ ${isEs ? meta.capEs : meta.capEn} · ${contLabel}</div>
+            </div>
+          </div>
+          <button class="mini-btn" onclick="Explore.resetZoom()" title="Cerrar ficha">✕</button>
+        </div>
+
+        <div class="country-facts-row">
+          <div class="fact-pill">👥 <strong>${isEs ? "Población:" : "Pop:"}</strong> ${popVal}</div>
+          <div class="fact-pill">🗣️ <strong>${isEs ? "Idioma:" : "Lang:"}</strong> ${langVal}</div>
+          <div class="fact-pill">💶 <strong>${isEs ? "Moneda:" : "Currency:"}</strong> ${currVal}</div>
+          <div class="fact-pill">📐 <strong>${isEs ? "Superficie:" : "Area:"}</strong> ${areaVal}</div>
+        </div>
+
+        <div class="country-actions">
+          <button class="mini-btn visited-on" onclick="UI.openGuideModal('${meta.iso}')">📖 ${isEs ? "Aprende más" : "Learn more"}</button>
+          <button class="mini-btn" onclick="Game.practiceCountry('${meta.iso}')">🎯 ${isEs ? "Practicar" : "Practice"}</button>
+          <button class="mini-btn ${isVis ? "visited-on" : ""}" onclick="Explore.toggleStatus('${meta.iso}', 'visited')">✈️ ${isEs ? "Visitado" : "Visited"}</button>
+          <button class="mini-btn ${isWish ? "wish-on" : ""}" onclick="Explore.toggleStatus('${meta.iso}', 'wish')">⭐ ${isEs ? "Desear" : "Wish"}</button>
+          <button class="mini-btn" onclick="Explore.openCityModal('${meta.iso}')">📍 ${isEs ? "Ciudades" : "Cities"} (${cities.length})</button>
+        </div>
+      </div>
+    `;
+  },
+
   focusCountry(iso, scrollTop = false) {
     const meta = COUNTRIES.find(c => c.iso === iso);
     if (!meta) return;
@@ -1150,6 +1204,7 @@ const Explore = {
       });
     }
 
+    this.renderSelectedCard(iso);
     this.renderList();
 
     const listEl = document.getElementById("countryList");
@@ -1186,6 +1241,7 @@ const Explore = {
     this.focusedIso = null;
     document.getElementById("mapFocusLabel").textContent = "🌍 Vista Mundial";
     document.getElementById("quickAddCityBtn").style.display = "none";
+    this.renderSelectedCard(null);
     this.renderList();
     if (this.svg) this.svg.transition().duration(450).call(this.zoomBehavior.transform, d3.zoomIdentity);
   },
@@ -1224,6 +1280,7 @@ const Explore = {
     App.updateStatsDrawer();
     App.renderFamilySection();
     this.redraw();
+    if (this.focusedIso) this.renderSelectedCard(this.focusedIso);
     this.renderList();
   },
 
@@ -1564,6 +1621,7 @@ const Game = {
         topic: isEs ? "🏛️ Comunidades y Capitales" : "🏛️ Regions & Capitals",
         icon: "🇪🇸",
         prompt: isEs ? `¿Cuál es la capital autonómica de ${comm.es}?` : `What is the regional capital of ${comm.en}?`,
+        lat: comm.lat, lon: comm.lon,
         correctLabel: isEs ? comm.capEs : comm.capEn,
         options: [isEs ? comm.capEs : comm.capEn, ...others.map(o => isEs ? o.capEs : o.capEn)].sort(() => Math.random() - 0.5),
         funFact: isEs ? comm.factEs : comm.factEn
@@ -1577,6 +1635,7 @@ const Game = {
           topic: isEs ? "🗺️ Provincias de España" : "🗺️ Provinces of Spain",
           icon: "📍",
           prompt: isEs ? `¿A qué Comunidad Autónoma pertenece la provincia de ${prov}?` : `Which Autonomous Community does the province of ${prov} belong to?`,
+          lat: comm.lat, lon: comm.lon,
           correctLabel: isEs ? comm.es : comm.en,
           options: [isEs ? comm.es : comm.en, ...others.map(o => isEs ? o.es : o.en)].sort(() => Math.random() - 0.5),
           funFact: isEs ? comm.factEs : comm.factEn
@@ -1594,6 +1653,7 @@ const Game = {
         prompt: isEs
           ? `¿En qué cordillera o sistema montañoso se encuentra el pico ${mt.nameEs} (${mt.height.toLocaleString("es-ES")} m)?`
           : `Which mountain range is ${mt.nameEn} (${mt.height} m) located in?`,
+        lat: mt.lat, lon: mt.lon,
         correctLabel: isEs ? mt.systemEs : mt.systemEn,
         options: Array.from(new Set([isEs ? mt.systemEs : mt.systemEn, ...others.map(o => isEs ? o.systemEs : o.systemEn)])).slice(0, 4).sort(() => Math.random() - 0.5),
         funFact: isEs ? mt.factEs : mt.factEn
@@ -1610,6 +1670,7 @@ const Game = {
         prompt: isEs
           ? `¿Dónde desemboca el río ${rv.nameEs} (${rv.length} km)?`
           : `Where does the ${rv.nameEn} River (${rv.length} km) flow into?`,
+        lat: rv.lat, lon: rv.lon, riverPath: rv.path,
         correctLabel: rv.mouthEs,
         options: [rv.mouthEs, ...others.map(o => o.mouthEs)].sort(() => Math.random() - 0.5),
         funFact: isEs ? rv.factEs : rv.factEn
@@ -1626,9 +1687,323 @@ const Game = {
         prompt: isEs
           ? `¿Dónde se sitúa "${lm.nameEs}" (${lm.typeEs})?`
           : `Where is "${lm.nameEn}" (${lm.typeEn}) located?`,
+        lat: lm.lat, lon: lm.lon,
         correctLabel: lm.regionEs,
         options: [lm.regionEs, ...others.map(o => o.regionEs)].sort(() => Math.random() - 0.5),
         funFact: isEs ? lm.factEs : lm.factEn
+      });
+    });
+
+    return bank.sort(() => Math.random() - 0.5).slice(0, count);
+  },
+
+
+  buildAzoresQuestions(count) {
+    if (typeof AZORES_DATA === "undefined") return [];
+    const lang = App.state.lang;
+    const isEs = lang === "es";
+    const bank = [];
+
+    AZORES_DATA.islands.forEach(isl => {
+      const others = AZORES_DATA.islands.filter(o => o.id !== isl.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "azores",
+        topic: isEs ? "🏝️ Azores · 9 Islas" : "🏝️ Azores · 9 Islands",
+        icon: "🇵🇹",
+        prompt: isEs ? `¿Qué isla de las Azores está señalada en el mapa?` : `Which Azores island is highlighted on the map?`,
+        lat: isl.lat, lon: isl.lon,
+        correctLabel: isEs ? isl.es : isl.en,
+        options: [isEs ? isl.es : isl.en, ...others.map(o => isEs ? o.es : o.en)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? isl.factEs : isl.factEn
+      });
+      bank.push({
+        isSpecial: true,
+        specialType: "azores",
+        topic: isEs ? "🏛️ Azores · Capitales" : "🏛️ Azores · Capitals",
+        icon: "📍",
+        prompt: isEs ? `¿Cuál es la capital o ciudad principal de la isla de ${isl.es}?` : `What is the main town of ${isl.en} island?`,
+        lat: isl.lat, lon: isl.lon,
+        correctLabel: isl.capEs,
+        options: [isl.capEs, ...others.map(o => o.capEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? isl.factEs : isl.factEn
+      });
+    });
+
+    AZORES_DATA.landmarks.forEach(lm => {
+      const others = AZORES_DATA.islands.filter(o => o.es !== lm.islandEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "azores",
+        topic: isEs ? "🌋 Azores · Volcanes y Maravillas" : "🌋 Azores · Volcanoes & Wonders",
+        icon: "🌋",
+        prompt: isEs ? `¿En qué isla se encuentra "${lm.nameEs}" (${lm.typeEs})?` : `On which island is "${lm.nameEn}" (${lm.typeEn}) located?`,
+        lat: lm.lat, lon: lm.lon,
+        correctLabel: lm.islandEs,
+        options: [lm.islandEs, ...others.map(o => o.es)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? lm.factEs : lm.factEn
+      });
+    });
+
+    return bank.sort(() => Math.random() - 0.5).slice(0, count);
+  },
+
+  buildUsaQuestions(count) {
+    if (typeof USA_DATA === "undefined") return [];
+    const lang = App.state.lang;
+    const isEs = lang === "es";
+    const bank = [];
+
+    USA_DATA.states.forEach(st => {
+      const others = USA_DATA.states.filter(o => o.code !== st.code).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "usa",
+        topic: isEs ? "🇺🇸 EE. UU. · Estados" : "🇺🇸 USA · States",
+        icon: "🇺🇸",
+        prompt: isEs ? `¿Qué estado de EE. UU. está señalado en el mapa?` : `Which US state is highlighted on the map?`,
+        lat: st.lat, lon: st.lon,
+        correctLabel: isEs ? st.es : st.en,
+        options: [isEs ? st.es : st.en, ...others.map(o => isEs ? o.es : o.en)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? st.factEs : st.factEn
+      });
+      bank.push({
+        isSpecial: true,
+        specialType: "usa",
+        topic: isEs ? "🏛️ EE. UU. · Capitales" : "🇺🇸 USA · Capitals",
+        icon: "🏛️",
+        prompt: isEs ? `¿Cuál es la capital del estado de ${st.es}?` : `What is the capital of ${st.en}?`,
+        lat: st.lat, lon: st.lon,
+        correctLabel: st.capEs,
+        options: [st.capEs, ...others.map(o => o.capEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? st.factEs : st.factEn
+      });
+    });
+
+    USA_DATA.landmarks.forEach(lm => {
+      const others = USA_DATA.landmarks.filter(o => o.nameEs !== lm.nameEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "usa",
+        topic: isEs ? "🏞️ EE. UU. · Parques y Monumentos" : "🇺🇸 USA · Parks & Landmarks",
+        icon: "🗽",
+        prompt: isEs ? `¿En qué estado se encuentra "${lm.nameEs}"?` : `In which state is "${lm.nameEn}" located?`,
+        lat: lm.lat, lon: lm.lon,
+        correctLabel: lm.stateEs,
+        options: Array.from(new Set([lm.stateEs, ...others.map(o => o.stateEs)])).slice(0, 4).sort(() => Math.random() - 0.5),
+        funFact: isEs ? lm.factEs : lm.factEn
+      });
+    });
+
+    USA_DATA.rivers.forEach(rv => {
+      const others = USA_DATA.rivers.filter(o => o.nameEs !== rv.nameEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "usa",
+        topic: isEs ? "🌊 EE. UU. · Ríos" : "🇺🇸 USA · Rivers",
+        icon: "🌊",
+        prompt: isEs ? `¿Qué gran río estadounidense se muestra en azul (${rv.length} km)?` : `Which major US river is shown in blue (${rv.length} km)?`,
+        lat: rv.lat, lon: rv.lon, riverPath: rv.path,
+        correctLabel: isEs ? rv.nameEs : rv.nameEn,
+        options: [isEs ? rv.nameEs : rv.nameEn, ...others.map(o => isEs ? o.nameEs : o.nameEn)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rv.factEs : rv.factEn
+      });
+    });
+
+    return bank.sort(() => Math.random() - 0.5).slice(0, count);
+  },
+
+
+  buildCanadaQuestions(count) {
+    if (typeof CANADA_DATA === "undefined") return [];
+    const lang = App.state.lang;
+    const isEs = lang === "es";
+    const bank = [];
+
+    CANADA_DATA.provinces.forEach(pr => {
+      const others = CANADA_DATA.provinces.filter(o => o.code !== pr.code).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "canada",
+        topic: isEs ? "🇨🇦 Canadá · Provincias y Territorios" : "🇨🇦 Canada · Provinces & Territories",
+        icon: "🇨🇦",
+        prompt: isEs ? "¿Qué provincia o territorio de Canadá está señalado en el mapa?" : "Which Canadian province or territory is highlighted on the map?",
+        lat: pr.lat, lon: pr.lon,
+        correctLabel: isEs ? pr.es : pr.en,
+        options: [isEs ? pr.es : pr.en, ...others.map(o => isEs ? o.es : o.en)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? pr.factEs : pr.factEn
+      });
+      bank.push({
+        isSpecial: true,
+        specialType: "canada",
+        topic: isEs ? "🏛️ Canadá · Capitales" : "🇨🇦 Canada · Capitals",
+        icon: "🏛️",
+        prompt: isEs ? `¿Cuál es la capital de ${pr.es}?` : `What is the capital of ${pr.en}?`,
+        lat: pr.lat, lon: pr.lon,
+        correctLabel: pr.capEs,
+        options: [pr.capEs, ...others.map(o => o.capEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? pr.factEs : pr.factEn
+      });
+    });
+
+    CANADA_DATA.landmarks.forEach(lm => {
+      const others = CANADA_DATA.landmarks.filter(o => o.nameEs !== lm.nameEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "canada",
+        topic: isEs ? "🏞️ Canadá · Parques y Maravillas" : "🇨🇦 Canada · Parks & Wonders",
+        icon: "🍁",
+        prompt: isEs ? `¿En qué provincia o territorio se encuentra "${lm.nameEs}"?` : `In which province or territory is "${lm.nameEn}" located?`,
+        lat: lm.lat, lon: lm.lon,
+        correctLabel: lm.provEs,
+        options: Array.from(new Set([lm.provEs, ...others.map(o => o.provEs)])).slice(0, 4).sort(() => Math.random() - 0.5),
+        funFact: isEs ? lm.factEs : lm.factEn
+      });
+    });
+
+    CANADA_DATA.rivers.forEach(rv => {
+      const others = CANADA_DATA.rivers.filter(o => o.nameEs !== rv.nameEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "canada",
+        topic: isEs ? "🌊 Canadá · Ríos" : "🇨🇦 Canada · Rivers",
+        icon: "🌊",
+        prompt: isEs ? `¿Qué gran río canadiense se muestra en azul (${rv.length} km)?` : `Which major Canadian river is shown in blue (${rv.length} km)?`,
+        lat: rv.lat, lon: rv.lon, riverPath: rv.path,
+        correctLabel: isEs ? rv.nameEs : rv.nameEn,
+        options: [isEs ? rv.nameEs : rv.nameEn, ...others.map(o => isEs ? o.nameEs : o.nameEn)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rv.factEs : rv.factEn
+      });
+    });
+
+    return bank.sort(() => Math.random() - 0.5).slice(0, count);
+  },
+
+
+  buildItalyQuestions(count) {
+    if (typeof ITALY_DATA === "undefined") return [];
+    const lang = App.state.lang;
+    const isEs = lang === "es";
+    const bank = [];
+
+    ITALY_DATA.regions.forEach(rg => {
+      const others = ITALY_DATA.regions.filter(o => o.id !== rg.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "italy",
+        topic: isEs ? "🇮🇹 Italia · Regiones" : "🇮🇹 Italy · Regions",
+        icon: "🇮🇹",
+        prompt: isEs ? "¿Qué región de Italia está señalada en el mapa?" : "Which Italian region is highlighted on the map?",
+        lat: rg.lat, lon: rg.lon,
+        correctLabel: isEs ? rg.es : rg.en,
+        options: [isEs ? rg.es : rg.en, ...others.map(o => isEs ? o.es : o.en)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rg.factEs : rg.factEn
+      });
+      bank.push({
+        isSpecial: true,
+        specialType: "italy",
+        topic: isEs ? "🏛️ Italia · Capitales" : "🇮🇹 Italy · Capitals",
+        icon: "🏛️",
+        prompt: isEs ? `¿Cuál es la capital de la región de ${rg.es}?` : `What is the capital of ${rg.en}?`,
+        lat: rg.lat, lon: rg.lon,
+        correctLabel: rg.capEs,
+        options: [rg.capEs, ...others.map(o => o.capEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rg.factEs : rg.factEn
+      });
+    });
+
+    ITALY_DATA.landmarks.forEach(lm => {
+      const others = ITALY_DATA.regions.filter(o => o.es !== lm.regionEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "italy",
+        topic: isEs ? "🏟️ Italia · Monumentos y Volcanes" : "🇮🇹 Italy · Landmarks & Volcanoes",
+        icon: "🏛️",
+        prompt: isEs ? `¿En qué región se encuentra "${lm.nameEs}" (${lm.typeEs})?` : `In which region is "${lm.nameEn}" located?`,
+        lat: lm.lat, lon: lm.lon,
+        correctLabel: lm.regionEs,
+        options: [lm.regionEs, ...others.map(o => o.es)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? lm.factEs : lm.factEn
+      });
+    });
+
+    ITALY_DATA.rivers.forEach(rv => {
+      const others = ITALY_DATA.rivers.filter(o => o.nameEs !== rv.nameEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "italy",
+        topic: isEs ? "🌊 Italia · Ríos" : "🇮🇹 Italy · Rivers",
+        icon: "🌊",
+        prompt: isEs ? `¿Dónde desemboca el río ${rv.nameEs} (${rv.length} km)?` : `Where does the ${rv.nameEn} (${rv.length} km) flow into?`,
+        lat: rv.lat, lon: rv.lon, riverPath: rv.path,
+        correctLabel: rv.mouthEs,
+        options: [rv.mouthEs, ...others.map(o => o.mouthEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rv.factEs : rv.factEn
+      });
+    });
+
+    return bank.sort(() => Math.random() - 0.5).slice(0, count);
+  },
+
+  buildJapanQuestions(count) {
+    if (typeof JAPAN_DATA === "undefined") return [];
+    const lang = App.state.lang;
+    const isEs = lang === "es";
+    const bank = [];
+
+    JAPAN_DATA.regions.forEach(rg => {
+      const others = JAPAN_DATA.regions.filter(o => o.id !== rg.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "japan",
+        topic: isEs ? "🇯🇵 Japón · Regiones e Islas" : "🇯🇵 Japan · Regions & Islands",
+        icon: "🇯🇵",
+        prompt: isEs ? "¿Qué región o isla de Japón está señalada en el mapa?" : "Which region or island of Japan is highlighted on the map?",
+        lat: rg.lat, lon: rg.lon,
+        correctLabel: isEs ? rg.es : rg.en,
+        options: [isEs ? rg.es : rg.en, ...others.map(o => isEs ? o.es : o.en)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rg.factEs : rg.factEn
+      });
+      bank.push({
+        isSpecial: true,
+        specialType: "japan",
+        topic: isEs ? "🏛️ Japón · Capitales" : "🇯🇵 Japan · Capitals",
+        icon: "⛩️",
+        prompt: isEs ? `¿Cuál es la ciudad principal de ${rg.es}?` : `What is the main city of ${rg.en}?`,
+        lat: rg.lat, lon: rg.lon,
+        correctLabel: rg.capEs,
+        options: [rg.capEs, ...others.map(o => o.capEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rg.factEs : rg.factEn
+      });
+    });
+
+    JAPAN_DATA.landmarks.forEach(lm => {
+      const others = JAPAN_DATA.regions.filter(o => o.es !== lm.regionEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "japan",
+        topic: isEs ? "🗻 Japón · Maravillas y Monumentos" : "🇯🇵 Japan · Wonders & Landmarks",
+        icon: "🗻",
+        prompt: isEs ? `¿En qué región se encuentra "${lm.nameEs}" (${lm.typeEs})?` : `In which region is "${lm.nameEn}" located?`,
+        lat: lm.lat, lon: lm.lon,
+        correctLabel: lm.regionEs,
+        options: [lm.regionEs, ...others.map(o => o.es)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? lm.factEs : lm.factEn
+      });
+    });
+
+    JAPAN_DATA.rivers.forEach(rv => {
+      const others = JAPAN_DATA.rivers.filter(o => o.nameEs !== rv.nameEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "japan",
+        topic: isEs ? "🌊 Japón · Ríos" : "🇯🇵 Japan · Rivers",
+        icon: "🌊",
+        prompt: isEs ? `¿Dónde desemboca el río ${rv.nameEs} (${rv.length} km)?` : `Where does the ${rv.nameEn} (${rv.length} km) flow into?`,
+        lat: rv.lat, lon: rv.lon, riverPath: rv.path,
+        correctLabel: rv.mouthEs,
+        options: [rv.mouthEs, ...others.map(o => o.mouthEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rv.factEs : rv.factEn
       });
     });
 
@@ -1642,6 +2017,16 @@ const Game = {
     let pool = App.getCatalog();
     if (mode === "spain") {
       this.queue = this.buildSpainQuestions(App.state.questionsPerRound || 8);
+    } else if (mode === "azores") {
+      this.queue = this.buildAzoresQuestions(App.state.questionsPerRound || 8);
+    } else if (mode === "usa") {
+      this.queue = this.buildUsaQuestions(App.state.questionsPerRound || 8);
+    } else if (mode === "canada") {
+      this.queue = this.buildCanadaQuestions(App.state.questionsPerRound || 8);
+    } else if (mode === "italy") {
+      this.queue = this.buildItalyQuestions(App.state.questionsPerRound || 8);
+    } else if (mode === "japan") {
+      this.queue = this.buildJapanQuestions(App.state.questionsPerRound || 8);
     } else {
       if (mode === "review" && (p.mistakes || []).length) {
         pool = COUNTRIES.filter(c => p.mistakes.includes(c.iso));
@@ -1678,6 +2063,215 @@ const Game = {
     AudioEngine.setModeTrack("main");
     App.updateStatsDrawer();
     App.renderFamilySection();
+  },
+
+  renderSpecialMapSvg(item) {
+    const w = 340, h = 195;
+    if (item.specialType === "azores") {
+      // Stylized Atlantic map centered on the 9 Azores islands with pulsing pin
+      if (!window.d3) {
+        return `<div class="spain-map-box" style="display:flex;align-items:center;justify-content:center;font-weight:900;color:#1e3a8a;">🇵🇹 ${item.lat.toFixed(2)}°, ${item.lon.toFixed(2)}°</div>`;
+      }
+      const proj = d3.geoMercator().center([-28.2, 38.4]).scale(1900).translate([w / 2, h / 2]);
+      const islDots = (typeof AZORES_DATA !== "undefined" ? AZORES_DATA.islands : []).map(isl => {
+        const pt = proj([isl.lon, isl.lat]);
+        if (!pt) return "";
+        return `<ellipse cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" rx="${isl.id === "SMG" ? 13 : isl.id === "COR" ? 5 : 8}" ry="${isl.id === "SMG" ? 6 : 5}" fill="#4ade80" stroke="#14532d" stroke-width="1.2" />`;
+      }).join("");
+      const targetPt = proj([item.lon, item.lat]) || [w / 2, h / 2];
+      return `<div class="spain-map-box">
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+          <rect width="${w}" height="${h}" fill="#93c5fd" />
+          ${islDots}
+          <circle class="locate-pin-pulse" cx="${targetPt[0].toFixed(1)}" cy="${targetPt[1].toFixed(1)}" r="10" fill="#ef4444" />
+          <circle cx="${targetPt[0].toFixed(1)}" cy="${targetPt[1].toFixed(1)}" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.6" />
+        </svg>
+      </div>`;
+    }
+    if (item.specialType === "canada") {
+      if (!App.worldFeatures.length || !window.d3) {
+        return `<div class="spain-map-box" style="display:flex;align-items:center;justify-content:center;font-weight:900;color:#1e3a8a;">🇨🇦 ${item.lat.toFixed(1)}°, ${item.lon.toFixed(1)}°</div>`;
+      }
+      const proj = d3.geoMercator().center([-96, 61]).scale(190).translate([w / 2, h / 2]);
+      const path = d3.geoPath().projection(proj);
+      const landPaths = App.worldFeatures
+        .filter(f => ["124", "840", "304"].includes(String(f.id).padStart(3, "0")))
+        .map(f => {
+          const isCan = String(f.id).padStart(3, "0") === "124";
+          return `<path d="${path(f) || ""}" fill="${isCan ? "#fde68a" : "#e2e8f0"}" stroke="${isCan ? "#b45309" : "#94a3b8"}" stroke-width="${isCan ? 1.2 : 0.6}" />`;
+        }).join("");
+      let overlay = "";
+      if (Array.isArray(item.riverPath) && item.riverPath.length >= 2) {
+        const pts = item.riverPath.map(([lat, lon]) => proj([lon, lat])).filter(Boolean);
+        if (pts.length >= 2) {
+          const dStr = "M " + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" L ");
+          overlay += `<path d="${dStr}" fill="none" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" />`;
+          overlay += `<path class="river-glow" d="${dStr}" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />`;
+        }
+      }
+      const pt = proj([item.lon, item.lat]);
+      if (pt) {
+        overlay += `<circle class="locate-pin-pulse" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="9" fill="#ef4444" />`;
+        overlay += `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.6" />`;
+      }
+      return `<div class="spain-map-box">
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+          <rect width="${w}" height="${h}" fill="#bfdbfe" />
+          ${landPaths}
+          ${overlay}
+        </svg>
+      </div>`;
+    }
+    if (item.specialType === "italy") {
+      if (!App.worldFeatures.length || !window.d3) {
+        return `<div class="spain-map-box" style="display:flex;align-items:center;justify-content:center;font-weight:900;color:#1e3a8a;">🇮🇹 ${item.lat.toFixed(1)}°, ${item.lon.toFixed(1)}°</div>`;
+      }
+      const proj = d3.geoMercator().center([12.5, 42.2]).scale(1050).translate([w / 2, h / 2]);
+      const path = d3.geoPath().projection(proj);
+      const landPaths = App.worldFeatures
+        .filter(f => ["380", "250", "756", "040", "705", "191"].includes(String(f.id).padStart(3, "0")))
+        .map(f => {
+          const isIta = String(f.id).padStart(3, "0") === "380";
+          return `<path d="${path(f) || ""}" fill="${isIta ? "#fde68a" : "#e2e8f0"}" stroke="${isIta ? "#b45309" : "#94a3b8"}" stroke-width="${isIta ? 1.2 : 0.6}" />`;
+        }).join("");
+      let overlay = "";
+      if (Array.isArray(item.riverPath) && item.riverPath.length >= 2) {
+        const pts = item.riverPath.map(([lat, lon]) => proj([lon, lat])).filter(Boolean);
+        if (pts.length >= 2) {
+          const dStr = "M " + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" L ");
+          overlay += `<path d="${dStr}" fill="none" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" />`;
+          overlay += `<path class="river-glow" d="${dStr}" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />`;
+        }
+      }
+      const pt = proj([item.lon, item.lat]);
+      if (pt) {
+        overlay += `<circle class="locate-pin-pulse" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="9" fill="#ef4444" />`;
+        overlay += `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.6" />`;
+      }
+      return `<div class="spain-map-box">
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+          <rect width="${w}" height="${h}" fill="#bfdbfe" />
+          ${landPaths}
+          ${overlay}
+        </svg>
+      </div>`;
+    }
+    if (item.specialType === "japan") {
+      if (!App.worldFeatures.length || !window.d3) {
+        return `<div class="spain-map-box" style="display:flex;align-items:center;justify-content:center;font-weight:900;color:#1e3a8a;">🇯🇵 ${item.lat.toFixed(1)}°, ${item.lon.toFixed(1)}°</div>`;
+      }
+      const proj = d3.geoMercator().center([137.0, 36.2]).scale(620).translate([w / 2, h / 2]);
+      const path = d3.geoPath().projection(proj);
+      const landPaths = App.worldFeatures
+        .filter(f => ["392", "410", "408", "156", "643"].includes(String(f.id).padStart(3, "0")))
+        .map(f => {
+          const isJpn = String(f.id).padStart(3, "0") === "392";
+          return `<path d="${path(f) || ""}" fill="${isJpn ? "#fde68a" : "#e2e8f0"}" stroke="${isJpn ? "#b45309" : "#94a3b8"}" stroke-width="${isJpn ? 1.2 : 0.6}" />`;
+        }).join("");
+      let overlay = "";
+      if (Array.isArray(item.riverPath) && item.riverPath.length >= 2) {
+        const pts = item.riverPath.map(([lat, lon]) => proj([lon, lat])).filter(Boolean);
+        if (pts.length >= 2) {
+          const dStr = "M " + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" L ");
+          overlay += `<path d="${dStr}" fill="none" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" />`;
+          overlay += `<path class="river-glow" d="${dStr}" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />`;
+        }
+      }
+      const pt = proj([item.lon, item.lat]);
+      if (pt) {
+        overlay += `<circle class="locate-pin-pulse" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="9" fill="#ef4444" />`;
+        overlay += `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.6" />`;
+      }
+      return `<div class="spain-map-box">
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+          <rect width="${w}" height="${h}" fill="#bfdbfe" />
+          ${landPaths}
+          ${overlay}
+        </svg>
+      </div>`;
+    }
+    if (item.specialType === "usa") {
+      if (!App.worldFeatures.length || !window.d3) {
+        return `<div class="spain-map-box" style="display:flex;align-items:center;justify-content:center;font-weight:900;color:#1e3a8a;">🇺🇸 ${item.lat.toFixed(1)}°, ${item.lon.toFixed(1)}°</div>`;
+      }
+      const proj = d3.geoMercator().center([-98, 39]).scale(300).translate([w / 2, h / 2]);
+      const path = d3.geoPath().projection(proj);
+      const landPaths = App.worldFeatures
+        .filter(f => ["840", "124", "484"].includes(String(f.id).padStart(3, "0")))
+        .map(f => {
+          const isUsa = String(f.id).padStart(3, "0") === "840";
+          return `<path d="${path(f) || ""}" fill="${isUsa ? "#fde68a" : "#e2e8f0"}" stroke="${isUsa ? "#b45309" : "#94a3b8"}" stroke-width="${isUsa ? 1.2 : 0.6}" />`;
+        }).join("");
+      let overlay = "";
+      if (Array.isArray(item.riverPath) && item.riverPath.length >= 2) {
+        const pts = item.riverPath.map(([lat, lon]) => proj([lon, lat])).filter(Boolean);
+        if (pts.length >= 2) {
+          const dStr = "M " + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" L ");
+          overlay += `<path d="${dStr}" fill="none" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" />`;
+          overlay += `<path class="river-glow" d="${dStr}" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />`;
+        }
+      }
+      const pt = proj([item.lon, item.lat]);
+      if (pt) {
+        overlay += `<circle class="locate-pin-pulse" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="9" fill="#ef4444" />`;
+        overlay += `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.6" />`;
+      }
+      return `<div class="spain-map-box">
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+          <rect width="${w}" height="${h}" fill="#bfdbfe" />
+          ${landPaths}
+          ${overlay}
+        </svg>
+      </div>`;
+    }
+    return this.renderSpainMapSvg(item);
+  },
+
+  renderSpainMapSvg(item) {
+    const w = 340, h = 195;
+    if (!App.worldFeatures.length || !window.d3) {
+      return `<div class="spain-map-box" style="display:flex;align-items:center;justify-content:center;font-weight:900;color:#1e3a8a;">🇪🇸 ${item.icon} ${item.lat ? item.lat.toFixed(1) + "°, " + item.lon.toFixed(1) + "°" : ""}</div>`;
+    }
+    const isCanary = item.lat && item.lat < 32;
+    const proj = isCanary
+      ? d3.geoMercator().center([-15.7, 28.3]).scale(1900).translate([w / 2, h / 2])
+      : d3.geoMercator().center([-3.5, 40.1]).scale(1120).translate([w / 2, h / 2]);
+    const path = d3.geoPath().projection(proj);
+
+    const neighbors = ["724", "620", "250", "504", "012", "020"];
+    const landPaths = App.worldFeatures
+      .filter(f => neighbors.includes(String(f.id).padStart(3, "0")))
+      .map(f => {
+        const isEsp = String(f.id).padStart(3, "0") === "724";
+        const d = path(f) || "";
+        return `<path d="${d}" fill="${isEsp ? "#fde68a" : "#e2e8f0"}" stroke="${isEsp ? "#b45309" : "#94a3b8"}" stroke-width="${isEsp ? 1.2 : 0.6}" />`;
+      }).join("");
+
+    let overlayHtml = "";
+    if (Array.isArray(item.riverPath) && item.riverPath.length >= 2) {
+      const pts = item.riverPath.map(([lat, lon]) => proj([lon, lat])).filter(Boolean);
+      if (pts.length >= 2) {
+        const dStr = "M " + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" L ");
+        overlayHtml += `<path d="${dStr}" fill="none" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" />`;
+        overlayHtml += `<path class="river-glow" d="${dStr}" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />`;
+      }
+    }
+
+    if (typeof item.lat === "number" && typeof item.lon === "number") {
+      const pt = proj([item.lon, item.lat]);
+      if (pt) {
+        overlayHtml += `<circle class="locate-pin-pulse" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="9" fill="#ef4444" />`;
+        overlayHtml += `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.6" />`;
+      }
+    }
+
+    return `<div class="spain-map-box">
+      <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+        <rect width="${w}" height="${h}" fill="#bfdbfe" />
+        ${landPaths}
+        ${overlayHtml}
+      </svg>
+    </div>`;
   },
 
   renderLocateMapSvg(country) {
@@ -1745,17 +2339,17 @@ const Game = {
     const lang = App.state.lang;
     const p = App.getActive();
 
-    if (current && current.isSpain) {
+    if (current && (current.isSpain || current.isSpecial)) {
       document.getElementById("quizProgress").textContent = `${this.idx + 1} / ${this.queue.length}`;
       document.getElementById("quizProgressFill").style.width = `${Math.round((this.idx / Math.max(1, this.queue.length)) * 100)}%`;
-      document.getElementById("quizLives").textContent = "🇪🇸";
+      document.getElementById("quizLives").textContent = current.specialType === "azores" ? "🇵🇹" : current.specialType === "usa" ? "🇺🇸" : current.specialType === "canada" ? "🇨🇦" : current.specialType === "italy" ? "🇮🇹" : current.specialType === "japan" ? "🇯🇵" : "🇪🇸";
       const comboEl = document.getElementById("quizComboBadge");
       if (comboEl) {
         comboEl.style.display = p.streak >= 2 ? "inline-block" : "none";
         comboEl.textContent = `🔥 x${p.streak}`;
       }
       const media = document.getElementById("quizMedia");
-      media.innerHTML = `<div><span class="spain-topic-pill">${escapeHtml(current.topic)}</span><div class="flag-display">${current.icon}</div></div>`;
+      media.innerHTML = `<div><span class="spain-topic-pill">${escapeHtml(current.topic)}</span>${this.renderSpecialMapSvg(current)}</div>`;
       document.getElementById("quizPrompt").textContent = current.prompt;
       GeoBit.quizSay(lang === "es" ? "¡Expedición por España! Demuestra cuánto conoces nuestra geografía." : "Spain Expedition! Show how well you know Spain's geography.");
       document.getElementById("quizOptions").innerHTML = current.options.map(optLabel =>

@@ -1,10 +1,16 @@
-const CACHE_NAME = 'terraquest-v17';
+const CACHE_NAME = 'terraquest-v22';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './data.js',
   './spain_data.js',
+  './azores_data.js',
+  './usa_data.js',
+  './canada_data.js',
+  './italy_data.js',
+  './japan_data.js',
+  './guides_data.js',
   './audio.js',
   './app.js',
   './manifest.json',

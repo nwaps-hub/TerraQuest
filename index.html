@@ -64,7 +64,7 @@
           <div class="geobit-body-bob">
             <div class="geobit-head-tilt">
               <div class="geobit-frame-ring" id="geobitFrameRing">
-                <img src="assets/geobit.jpg" alt="Geo-Bit" class="geobit-portrait" />
+                <div id="geobitHomeFace" class="geobit-face-mount"></div>
               </div>
               <span class="geobit-antenna-glow"></span>
               <span class="geobit-sparkle">✨</span>
@@ -76,7 +76,7 @@
             <strong>Geo-Bit</strong>
             <span class="geobit-mood-pill" id="geobitMoodLabel">🧭 Listo para explorar</span>
           </div>
-          <p id="geobitSpeechText">¡Hola! Soy Geo-Bit. Gira el globo o toca un país para ponerte a prueba.</p>
+          <p id="geobitSpeechText">Hello! I am Geo-Bit. Spin the globe or tap a country to test yourself.</p>
         </div>
       </div>
 
@@ -86,7 +86,7 @@
           <canvas id="globeCanvas"></canvas>
         </div>
         <div class="globe-footer-bar">
-          <span id="globeHint">👆 Arrastra para girar · Toca un país</span>
+          <span id="globeHint">👆 Drag to spin · Tap a country</span>
           <span id="globeVisitedCount">✈️ 0 / 195</span>
         </div>
       </div>
@@ -96,47 +96,47 @@
 
       <button class="cta-play" id="startPlayBtn" onclick="Game.start()">
         <span class="t-icon ti-game"></span>
-        <span id="startPlayText">¡JUGAR AHORA!</span>
+        <span id="startPlayText">PLAY NOW!</span>
       </button>
 
       <!-- Sección de Especiales Regionales (España, Azores y EE. UU.) -->
       <div class="specials-box">
-        <div class="specials-title" id="specialsTitle">✨ Especiales Geográficos</div>
+        <div class="specials-title" id="specialsTitle">✨ Geographic Specials</div>
         <div class="specials-grid">
           <button class="special-card" onclick="Game.start('spain')">
             <span class="sp-flag">🇪🇸</span>
-            <span class="sp-name">España</span>
-            <span class="sp-sub">CCAA, ríos y picos</span>
+            <span class="sp-name" id="spNameESP">España</span>
+            <span class="sp-sub" id="spSubESP">CCAA, ríos y picos</span>
           </button>
           <button class="special-card" onclick="Game.start('azores')">
             <span class="sp-flag">🇵🇹</span>
-            <span class="sp-name">Azores</span>
-            <span class="sp-sub">9 islas y volcanes</span>
+            <span class="sp-name" id="spNamePRT">Azores</span>
+            <span class="sp-sub" id="spSubPRT">9 islas y volcanes</span>
           </button>
           <button class="special-card" onclick="Game.start('usa')">
             <span class="sp-flag">🇺🇸</span>
-            <span class="sp-name">EE. UU.</span>
-            <span class="sp-sub">Estados, ríos y parques</span>
+            <span class="sp-name" id="spNameUSA">EE. UU.</span>
+            <span class="sp-sub" id="spSubUSA">Estados, ríos y parques</span>
           </button>
           <button class="special-card" onclick="Game.start('canada')">
             <span class="sp-flag">🇨🇦</span>
-            <span class="sp-name">Canadá</span>
-            <span class="sp-sub">Provincias, lagos y ríos</span>
+            <span class="sp-name" id="spNameCAN">Canadá</span>
+            <span class="sp-sub" id="spSubCAN">Provincias, lagos y ríos</span>
           </button>
           <button class="special-card" onclick="Game.start('italy')">
             <span class="sp-flag">🇮🇹</span>
-            <span class="sp-name">Italia</span>
-            <span class="sp-sub">Regiones, ríos y Etna</span>
+            <span class="sp-name" id="spNameITA">Italia</span>
+            <span class="sp-sub" id="spSubITA">Regiones, ríos y Etna</span>
           </button>
           <button class="special-card" onclick="Game.start('japan')">
             <span class="sp-flag">🇯🇵</span>
-            <span class="sp-name">Japón</span>
-            <span class="sp-sub">Islas, Fuji y templos</span>
+            <span class="sp-name" id="spNameJPN">Japón</span>
+            <span class="sp-sub" id="spSubJPN">Islas, Fuji y templos</span>
           </button>
           <button class="special-card" onclick="Game.start('egypt')">
             <span class="sp-flag">🇪🇬</span>
-            <span class="sp-name">Egipto</span>
-            <span class="sp-sub">Nilo, templos y Guiza</span>
+            <span class="sp-name" id="spNameEGY">Egipto</span>
+            <span class="sp-sub" id="spSubEGY">Nilo, templos y Guiza</span>
           </button>
         </div>
       </div>
@@ -165,7 +165,7 @@
         <span id="quizProgress">1 / 8</span>
         <span id="quizComboBadge" class="combo-pill" style="display:none;">🔥 x2</span>
         <span id="quizLives">❤️❤️❤️</span>
-        <button class="mini-btn" id="quizQuitBtn" onclick="Game.quit()">✕ Salir</button>
+        <button class="mini-btn" id="quizQuitBtn" onclick="Game.quit()">✕ Exit</button>
       </div>
       <div class="quiz-progress-bar">
         <div class="quiz-progress-fill" id="quizProgressFill"></div>
@@ -176,7 +176,7 @@
         <div class="geobit-character mini" id="geobitQuizChar" onclick="GeoBit.interact()">
           <div class="geobit-body-bob">
             <div class="geobit-head-tilt">
-              <img src="assets/geobit.jpg" alt="Geo-Bit" class="geobit-portrait" />
+              <div id="geobitHomeFace" class="geobit-face-mount"></div>
               <span class="geobit-antenna-glow"></span>
             </div>
           </div>
@@ -242,13 +242,13 @@
     <!-- Ficha fija del país seleccionado al tocar en el mapa -->
     <div id="countryCardSlot" style="display:none; margin-bottom:10px;"></div>
 
-    <input type="search" id="searchInput" class="search-bar" placeholder="🔍 Buscar país, capital o ciudad..." oninput="Explore.renderList()" />
+    <input type="search" id="searchInput" class="search-bar" placeholder="🔍 Search country, capital or city..." oninput="Explore.renderList()" />
 
     <div class="filter-row">
-      <button class="mini-btn visited-on" id="flt-all" onclick="Explore.setFilter('all')">Todos</button>
-      <button class="mini-btn" id="flt-visited" onclick="Explore.setFilter('visited')">✈️ Visitados</button>
-      <button class="mini-btn" id="flt-wish" onclick="Explore.setFilter('wish')">⭐ Deseados</button>
-      <button class="mini-btn" id="postcardBtn" onclick="Explore.exportPostcard()">🖼️ Postal PNG</button>
+      <button class="mini-btn visited-on" id="flt-all" onclick="Explore.setFilter('all')">All</button>
+      <button class="mini-btn" id="flt-visited" onclick="Explore.setFilter('visited')">✈️ Visited</button>
+      <button class="mini-btn" id="flt-wish" onclick="Explore.setFilter('wish')">⭐ Wishlist</button>
+      <button class="mini-btn" id="postcardBtn" onclick="Explore.exportPostcard()">🖼️ Postcard PNG</button>
     </div>
 
     <div id="countryList"></div>
@@ -318,15 +318,15 @@
 <nav class="bottom-nav">
   <button class="nav-btn active" id="nav-play" onclick="UI.showTab('play')">
     <span class="t-icon ti-game nav-sprite"></span>
-    <span id="lbl-play">Jugar</span>
+    <span id="lbl-play">Play</span>
   </button>
   <button class="nav-btn" id="nav-explore" onclick="UI.showTab('explore')">
     <span class="t-icon ti-globe nav-sprite"></span>
-    <span id="lbl-explore">Explorar</span>
+    <span id="lbl-explore">Explore</span>
   </button>
   <button class="nav-btn" id="nav-family" onclick="UI.showTab('family')">
     <span class="t-icon ti-trophy nav-sprite"></span>
-    <span id="lbl-family">Familia</span>
+    <span id="lbl-family">Family</span>
   </button>
 </nav>
 

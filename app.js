@@ -175,6 +175,17 @@ function getCountryFunFact(country, lang) {
     : `${country.en} is located in ${contName} (${hemLat}), its capital is ${cap}, and its central coordinates are ${country.lat.toFixed(1)}°, ${country.lon.toFixed(1)}°.`;
 }
 
+function localizeContinent(cont, isEs) {
+  const map = {
+    Europe: isEs ? "Europa" : "Europe",
+    Americas: isEs ? "América" : "Americas",
+    Asia: "Asia",
+    Africa: isEs ? "África" : "Africa",
+    Oceania: isEs ? "Oceanía" : "Oceania"
+  };
+  return map[cont] || cont;
+}
+
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
@@ -260,6 +271,156 @@ const Storage = {
 /* ==========================================================================
    GEO-BIT: TUTOR VIVO Y CONVERSACIONAL
    ========================================================================== */
+
+/* ==========================================================================
+   CATÁLOGO DE 50 EXPRESIONES Y ANIMACIONES DE CARA PARA GEO-BIT
+   - Solo la cara (sin cuerpo) con parpadeo continuo
+   - Rotación automática cada 20 segundos
+   - Reacciones inmediatas a aciertos (hits) y fallos (misses)
+   ========================================================================== */
+const GeoBitFaces = {
+  index: 0,
+  timer: null,
+  reactionTimeout: null,
+
+  CATALOG: (() => {
+    const base = [
+      { id: 1,  name: "Feliz",        mood: "😊 Feliz",        mouth: "smile",   eyes: "round",  brows: "up",      cheeks: true,  motion: "bounce",  tint: "#facc15" },
+      { id: 2,  name: "Entusiasta",   mood: "🤩 Entusiasta",   mouth: "open",    eyes: "star",   brows: "up",      cheeks: true,  motion: "zoomIn",  tint: "#fde047" },
+      { id: 3,  name: "Guiño",        mood: "😉 Guiño",        mouth: "smirk",   eyes: "winkR",  brows: "arch",    cheeks: true,  motion: "tiltR",   tint: "#fef08a" },
+      { id: 4,  name: "Pensativo",    mood: "🤔 Pensando",     mouth: "flat",    eyes: "lookL",  brows: "think",   cheeks: false, motion: "tiltL",   tint: "#38bdf8" },
+      { id: 5,  name: "Sorprendido",   mood: "😲 ¡Vaya!",        mouth: "o",       eyes: "wide",   brows: "high",    cheeks: false, motion: "zoomIn",  tint: "#f472b6" },
+      { id: 6,  name: "Triste",       mood: "😢 Casi...",      mouth: "frown",   eyes: "sad",    brows: "sad",     cheeks: false, motion: "nod",     tint: "#60a5fa" },
+      { id: 7,  name: "Frustrado",    mood: "😤 ¡Uff!",        mouth: "grit",    eyes: "narrow", brows: "angry",   cheeks: false, motion: "shake",   tint: "#f87171" },
+      { id: 8,  name: "Orgulloso",    mood: "😎 Orgulloso",    mouth: "smirk",   eyes: "cool",   brows: "flat",    cheeks: false, motion: "bounce",  tint: "#fbbf24" },
+      { id: 9,  name: "Curioso",      mood: "🧐 Curioso",      mouth: "o",       eyes: "lookR",  brows: "arch",    cheeks: false, motion: "tiltR",   tint: "#34d399" },
+      { id: 10, name: "Dormilón",     mood: "😴 Zzz",          mouth: "flat",    eyes: "sleep",  brows: "flat",    cheeks: false, motion: "float",   tint: "#a78bfa" }
+    ];
+    const mouths = ["smile", "open", "smirk", "o", "frown", "grit", "wavy", "flat"];
+    const eyes   = ["round", "wide", "winkL", "winkR", "lookL", "lookR", "happy", "narrow"];
+    const brows  = ["up", "high", "think", "arch", "sad", "angry", "flat"];
+    const motions= ["idle", "bounce", "nod", "shake", "tiltL", "tiltR", "wobble", "zoomIn", "float", "spinHop"];
+    const tints  = ["#facc15", "#38bdf8", "#fb923c", "#4ade80", "#f472b6", "#c084fc", "#fde047"];
+
+    const list = [...base];
+    for (let i = 11; i <= 50; i++) {
+      list.push({
+        id: i,
+        name: `Expresión ${i}`,
+        mood: i % 2 === 0 ? "✨ Modo #" + i : "🧭 Geo #" + i,
+        mouth: mouths[i % mouths.length],
+        eyes: eyes[(i * 3) % eyes.length],
+        brows: brows[(i * 5) % brows.length],
+        cheeks: i % 3 === 0,
+        motion: motions[i % motions.length],
+        tint: tints[i % tints.length]
+      });
+    }
+    return list;
+  })(),
+
+  renderSvg(expr) {
+    const e = expr || this.CATALOG[0];
+    const eyeLeft = e.eyes === "winkL"
+      ? `<path d="M56 76 Q66 68 76 76" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>`
+      : e.eyes === "sleep"
+      ? `<line x1="56" y1="76" x2="76" y2="76" stroke="#cbd5e1" stroke-width="4.5" stroke-linecap="round"/>`
+      : e.eyes === "happy"
+      ? `<path d="M56 78 Q66 65 76 78" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>`
+      : `<circle cx="${e.eyes === "lookL" ? 62 : e.eyes === "lookR" ? 70 : 66}" cy="75" r="${e.eyes === "wide" ? 11 : e.eyes === "narrow" ? 6 : 9.5}" fill="#0f172a" stroke="#fff" stroke-width="2.5"/>
+         <circle cx="${e.eyes === "lookL" ? 59 : e.eyes === "lookR" ? 67 : 63}" cy="71" r="3.2" fill="#fff"/>`;
+
+    const eyeRight = e.eyes === "winkR"
+      ? `<path d="M104 76 Q114 68 124 76" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>`
+      : e.eyes === "sleep"
+      ? `<line x1="104" y1="76" x2="124" y2="76" stroke="#cbd5e1" stroke-width="4.5" stroke-linecap="round"/>`
+      : e.eyes === "happy"
+      ? `<path d="M104 78 Q114 65 124 78" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>`
+      : `<circle cx="${e.eyes === "lookL" ? 110 : e.eyes === "lookR" ? 118 : 114}" cy="75" r="${e.eyes === "wide" ? 11 : e.eyes === "narrow" ? 6 : 9.5}" fill="#0f172a" stroke="#fff" stroke-width="2.5"/>
+         <circle cx="${e.eyes === "lookL" ? 107 : e.eyes === "lookR" ? 115 : 111}" cy="71" r="3.2" fill="#fff"/>`;
+
+    const mouthSvg = e.mouth === "open"
+      ? `<path d="M68 106 Q90 136 112 106 Z" fill="#ef4444" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`
+      : e.mouth === "o"
+      ? `<ellipse cx="90" cy="113" rx="9" ry="12" fill="#0f172a" stroke="#fff" stroke-width="3"/>`
+      : e.mouth === "frown"
+      ? `<path d="M68 120 Q90 102 112 120" stroke="#fff" stroke-width="4.8" fill="none" stroke-linecap="round"/>`
+      : e.mouth === "smirk"
+      ? `<path d="M70 112 Q92 120 114 104" stroke="#fff" stroke-width="4.5" fill="none" stroke-linecap="round"/>`
+      : e.mouth === "grit"
+      ? `<rect x="68" y="106" width="44" height="12" rx="4" fill="#fff" stroke="#0f172a" stroke-width="2.5"/>`
+      : e.mouth === "wavy"
+      ? `<path d="M66 112 Q78 103 90 112 T114 112" stroke="#fff" stroke-width="4.2" fill="none" stroke-linecap="round"/>`
+      : e.mouth === "flat"
+      ? `<line x1="70" y1="112" x2="110" y2="112" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>`
+      : `<path d="M66 107 Q90 128 114 107" stroke="#fff" stroke-width="4.8" fill="none" stroke-linecap="round"/>`;
+
+    const browTiltL = e.brows === "angry" ? 12 : e.brows === "sad" ? -11 : e.brows === "think" ? -6 : 0;
+    const browTiltR = e.brows === "angry" ? -12 : e.brows === "sad" ? 11 : e.brows === "arch" ? -8 : 0;
+    const browY     = e.brows === "high" ? 48 : 54;
+
+    return `<svg class="geobit-face-svg expr-motion-${e.motion}" viewBox="0 0 180 180" aria-label="Geo-Bit ${e.name}">
+      <!-- Antena y bombilla en la frente (solo cara) -->
+      <line x1="90" y1="26" x2="90" y2="12" stroke="#e06d3b" stroke-width="5" stroke-linecap="round"/>
+      <circle class="geobit-bulb-pulse" cx="90" cy="12" r="9" fill="${e.tint}"/>
+      <!-- Contorno de cabeza de arcilla/robot -->
+      <rect x="28" y="28" width="124" height="124" rx="52" fill="#e06d3b" stroke="#241e18" stroke-width="5"/>
+      <rect x="40" y="42" width="100" height="96" rx="40" fill="#f6e7d3" stroke="#2a7f62" stroke-width="4"/>
+      <!-- Orejas laterales -->
+      <rect x="16" y="72" width="14" height="36" rx="7" fill="#2a7f62" stroke="#241e18" stroke-width="3.5"/>
+      <rect x="150" y="72" width="14" height="36" rx="7" fill="#2a7f62" stroke="#241e18" stroke-width="3.5"/>
+      <!-- Cejas -->
+      <line x1="54" y1="${browY}" x2="78" y2="${browY + browTiltL * 0.4}" stroke="#241e18" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="102" y1="${browY + browTiltR * 0.4}" x2="126" y2="${browY}" stroke="#241e18" stroke-width="4.5" stroke-linecap="round"/>
+      <!-- Ojos -->
+      ${eyeLeft}
+      ${eyeRight}
+      <!-- Párpados parpadeantes -->
+      <g class="geobit-blink-lid">
+        <rect x="52" y="63" width="28" height="24" rx="10" fill="#f6e7d3"/>
+        <rect x="100" y="63" width="28" height="24" rx="10" fill="#f6e7d3"/>
+      </g>
+      <!-- Mejillas -->
+      ${e.cheeks ? `<circle cx="52" cy="96" r="8" fill="#fb7185" opacity="0.48"/><circle cx="128" cy="96" r="8" fill="#fb7185" opacity="0.48"/>` : ""}
+      <!-- Boca -->
+      ${mouthSvg}
+    </svg>`;
+  },
+
+  applyExpr(expr) {
+    const svgHtml = this.renderSvg(expr);
+    ["geobitHomeFace", "geobitQuizFace"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = svgHtml;
+    });
+    const mood = document.getElementById("geobitMoodLabel");
+    if (mood && expr && expr.mood) mood.textContent = expr.mood;
+  },
+
+  cycleNext() {
+    this.index = (this.index + 1) % this.CATALOG.length;
+    this.applyExpr(this.CATALOG[this.index]);
+  },
+
+  startAutoCycle() {
+    clearInterval(this.timer);
+    this.applyExpr(this.CATALOG[this.index]);
+    this.timer = setInterval(() => this.cycleNext(), 20000);
+  },
+
+  react(isCorrect) {
+    clearTimeout(this.reactionTimeout);
+    const pool = isCorrect
+      ? this.CATALOG.filter(e => [1, 2, 3, 8, 9].includes(e.id) || e.mouth === "open" || e.mouth === "smile")
+      : this.CATALOG.filter(e => [5, 6, 7, 10].includes(e.id) || e.mouth === "frown" || e.mouth === "grit");
+    const chosen = pool[Math.floor(Math.random() * pool.length)] || this.CATALOG[0];
+    this.applyExpr(chosen);
+    this.reactionTimeout = setTimeout(() => {
+      this.applyExpr(this.CATALOG[this.index]);
+    }, 3600);
+  }
+};
+
 const GeoBit = {
   timer: null,
   tipIndex: 0,
@@ -322,6 +483,7 @@ const GeoBit = {
         : "Zero mistakes pending! You're a true geography master."
     ];
     this.tipIndex = (this.tipIndex + 1) % dynamicLines.length;
+    GeoBitFaces.cycleNext();
     this.say(dynamicLines[this.tipIndex], isEs ? "💡 Dato de Geo-Bit" : "💡 Geo-Bit Tip", "joy");
   }
 };
@@ -364,9 +526,11 @@ const App = {
 
     this.setTheme(this.state.theme, false);
     this.syncHeader();
+    this.applyLang();
     this.renderModeStrip();
     this.updateStatsDrawer();
     this.renderFamilySection();
+    GeoBitFaces.startAutoCycle();
     GeoBit.interact();
 
     const img = new Image();
@@ -445,12 +609,77 @@ const App = {
     }
   },
 
+  applyLang() {
+    const isEs = this.state.lang === "es";
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const setPh  = (id, val) => { const el = document.getElementById(id); if (el) el.placeholder = val; };
+
+    setTxt("lbl-play", isEs ? "Jugar" : "Play");
+    setTxt("lbl-explore", isEs ? "Explorar" : "Explore");
+    setTxt("lbl-family", isEs ? "Familia" : "Family");
+
+    setTxt("globeHint", isEs ? "👆 Arrastra para girar · Toca un país" : "👆 Drag to spin · Tap a country");
+    setTxt("startPlayText", isEs ? "¡JUGAR AHORA!" : "PLAY NOW!");
+    setTxt("specialsTitle", isEs ? "✨ Especiales Geográficos" : "✨ Geographic Specials");
+    setTxt("quizQuitBtn", isEs ? "✕ Salir" : "✕ Exit");
+
+    setTxt("passportBannerTitle", isEs ? "🛂 Pasaporte & Atlas Mundial" : "🛂 Passport & World Atlas");
+    setTxt("passportBannerSub", isEs
+      ? "Haz zoom en cualquier país (incluida Groenlandia) y añade ciudades reales."
+      : "Zoom into any country (including Greenland) and add real cities.");
+    setPh("searchInput", isEs ? "🔍 Buscar país, capital o ciudad..." : "🔍 Search country, capital or city...");
+    setTxt("flt-all", isEs ? "Todos" : "All");
+    setTxt("flt-visited", isEs ? "✈️ Visitados" : "✈️ Visited");
+    setTxt("flt-wish", isEs ? "⭐ Deseados" : "⭐ Wishlist");
+    setTxt("postcardBtn", isEs ? "🖼️ Postal PNG" : "🖼️ Postcard PNG");
+
+    setTxt("familyLeagueTitle", isEs ? "🏆 Liga Familiar TerraQuest" : "🏆 TerraQuest Family League");
+    setTxt("familyLeagueSub", isEs
+      ? "Clasificación en vivo, duelos directos, equipos y torneos."
+      : "Live standings, direct duels, teams, and tournaments.");
+    setTxt("rankingHeading", isEs ? "📊 Clasificación Individual" : "📊 Individual Standings");
+    setTxt("addProfileOpenBtn", isEs ? "+ Jugador" : "+ Player");
+    setTxt("duelSummaryTitle", isEs ? "⚔️ Duelo Directo por Usuario" : "⚔️ Direct User Duel");
+    setTxt("duelDesc", isEs
+      ? "Elige un rival de la familia para competir en la misma ronda de 5 países o comparte el enlace."
+      : "Pick a family rival to play the same 5-country round or share the link.");
+    setTxt("startUserDuelBtn", isEs ? "⚔️ Retar ahora" : "⚔️ Challenge now");
+    setTxt("shareDuelBtn", isEs ? "📤 Enlace" : "📤 Link");
+    setTxt("teamsHeading", isEs ? "🛡️ Equipos Familiares" : "🛡️ Family Teams");
+    setTxt("tournamentsHeading", isEs ? "🏟️ Torneos Familiares" : "🏟️ Family Tournaments");
+
+    // Especiales cards
+    setTxt("spNameESP", isEs ? "España" : "Spain");
+    setTxt("spSubESP", isEs ? "CCAA, ríos y picos" : "Regions, rivers & peaks");
+    setTxt("spNamePRT", isEs ? "Azores" : "Azores");
+    setTxt("spSubPRT", isEs ? "9 islas y volcanes" : "9 islands & volcanoes");
+    setTxt("spNameUSA", isEs ? "EE. UU." : "USA");
+    setTxt("spSubUSA", isEs ? "Estados, ríos y parques" : "States, rivers & parks");
+    setTxt("spNameCAN", isEs ? "Canadá" : "Canada");
+    setTxt("spSubCAN", isEs ? "Provincias, lagos y ríos" : "Provinces, lakes & rivers");
+    setTxt("spNameITA", isEs ? "Italia" : "Italy");
+    setTxt("spSubITA", isEs ? "Regiones, ríos y Etna" : "Regions, rivers & Etna");
+    setTxt("spNameJPN", isEs ? "Japón" : "Japan");
+    setTxt("spSubJPN", isEs ? "Islas, Fuji y templos" : "Islands, Fuji & temples");
+    setTxt("spNameEGY", isEs ? "Egipto" : "Egypt");
+    setTxt("spSubEGY", isEs ? "Nilo, templos y Guiza" : "Nile, temples & Giza");
+
+    setTxt("badgesHelpHint", isEs
+      ? "Toca cualquier insignia (desbloqueada o pendiente) para ver su requisito y tu progreso actual."
+      : "Tap any badge (unlocked or locked) to see its requirement and current progress.");
+    setPh("customCityInput", isEs ? "Ej. Rockledge, FL o Sevilla..." : "e.g. Rockledge, FL or Seville...");
+    setTxt("cityAddBtn", isEs ? "Añadir" : "Add");
+    setTxt("cityDoneBtn", isEs ? "Listo" : "Done");
+  },
+
   toggleLang() {
     this.state.lang = this.state.lang === "es" ? "en" : "es";
     Storage.save(this.state);
     this.syncHeader();
+    this.applyLang();
     this.renderModeStrip();
     this.updateStatsDrawer();
+    if (Explore.focusedIso) Explore.renderSelectedCard(Explore.focusedIso);
     Explore.renderList();
     this.renderFamilySection();
   },
@@ -1147,7 +1376,7 @@ const Explore = {
     const isVis = p.visited.includes(iso);
     const isWish = p.wish.includes(iso);
     const cities = ((p.cities || {})[iso] || []);
-    const contLabel = meta.cont;
+    const contLabel = localizeContinent(meta.cont, isEs);
     const popVal = g ? g.pop : (isEs ? "Consultar atlas" : "See atlas");
     const langVal = g ? (isEs ? g.langEs : g.langEn) : (isEs ? "Según región" : "Regional");
     const currVal = g ? (isEs ? g.currEs : g.currEn) : "—";
@@ -2454,7 +2683,7 @@ const Game = {
       const media = document.getElementById("quizMedia");
       media.innerHTML = `<div><span class="spain-topic-pill">${escapeHtml(current.topic)}</span>${this.renderSpecialMapSvg(current)}</div>`;
       document.getElementById("quizPrompt").textContent = current.prompt;
-      GeoBit.quizSay(lang === "es" ? "¡Expedición por España! Demuestra cuánto conoces nuestra geografía." : "Spain Expedition! Show how well you know Spain's geography.");
+      GeoBit.quizSay(lang === "es" ? "¡Expedición especial! Fíjate bien en el mapa y las pistas." : "Special expedition! Look closely at the map and clues.");
       document.getElementById("quizOptions").innerHTML = current.options.map(optLabel =>
         `<button class="opt-btn" data-label="${escapeHtml(optLabel)}" onclick="Game.answerSpain('${escapeHtml(optLabel).replace(/'/g, "\'")}', this)">${escapeHtml(optLabel)}</button>`
       ).join("");
@@ -2536,6 +2765,7 @@ const Game = {
       p.streak += 1;
       p.spainHits = (p.spainHits || 0) + 1;
       p.bestStreak = Math.max(p.bestStreak || 0, p.streak);
+      GeoBitFaces.react(true);
       AudioEngine.playScoreSound(p.streak);
       FX.spawnXpFloat(`+${xpGain} XP${p.streak >= 2 ? ` · 🔥x${p.streak}` : ""}`);
       fbTitle.textContent = lang === "es" ? `✅ ¡Correcto! +${xpGain} XP` : `✅ Correct! +${xpGain} XP`;
@@ -2543,6 +2773,7 @@ const Game = {
       this.autoNextTimer = setTimeout(() => this.nextQuestion(), 2200);
     } else {
       btn.classList.add("wrong");
+      GeoBitFaces.react(false);
       AudioEngine.playTone(false);
       p.streak = 0;
       fbTitle.textContent = lang === "es"
@@ -2584,6 +2815,7 @@ const Game = {
       p.bestStreak = Math.max(p.bestStreak || 0, p.streak);
       p.mistakes = (p.mistakes || []).filter(x => x !== current.iso);
 
+      GeoBitFaces.react(true);
       AudioEngine.playScoreSound(p.streak);
       FX.spawnXpFloat(`+${xpGain} XP${p.streak >= 2 ? ` · 🔥x${p.streak}` : ""}`);
       fbTitle.textContent = lang === "es" ? `✅ ¡Correcto! +${xpGain} XP` : `✅ Correct! +${xpGain} XP`;
@@ -2593,6 +2825,7 @@ const Game = {
       this.autoNextTimer = setTimeout(() => this.nextQuestion(), 2100);
     } else {
       btn.classList.add("wrong");
+      GeoBitFaces.react(false);
       AudioEngine.playTone(false);
       p.streak = 0;
       if (this.selectedMode === "survival") this.lives--;

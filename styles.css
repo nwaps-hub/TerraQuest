@@ -1165,3 +1165,55 @@ nav.bottom-nav {
   font-size: 0.86rem;
   line-height: 1.48;
 }
+
+/* ==========================================================================
+   GEO-BIT CARA ÚNICA — 50 EXPRESIONES/ANIMACIONES + PARPADEO VIVO
+   ========================================================================== */
+.geobit-face-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #334155 0%, #0f172a 78%);
+}
+.geobit-blink-lid {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: geobitBlink 4.2s infinite;
+}
+@keyframes geobitBlink {
+  0%, 92%, 100% { transform: scaleY(0); opacity: 0; }
+  94%, 97%      { transform: scaleY(1); opacity: 1; }
+}
+.geobit-bulb-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: geobitBulbPulse 2s ease-in-out infinite;
+}
+@keyframes geobitBulbPulse {
+  0%, 100% { opacity: 0.72; transform: scale(0.95); }
+  50%      { opacity: 1; transform: scale(1.12); }
+}
+
+/* 50 animaciones combinables (ex-* + motion-*) */
+.expr-motion-idle      { animation: mIdle 3.2s ease-in-out infinite; }
+.expr-motion-bounce    { animation: mBounce 0.75s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.expr-motion-nod       { animation: mNod 0.8s ease-in-out 2; }
+.expr-motion-shake     { animation: mShake 0.65s ease-in-out; }
+.expr-motion-tiltL     { animation: mTiltL 1.1s ease-in-out; }
+.expr-motion-tiltR     { animation: mTiltR 1.1s ease-in-out; }
+.expr-motion-wobble    { animation: mWobble 0.9s ease-in-out; }
+.expr-motion-zoomIn    { animation: mZoomIn 0.6s ease-out; }
+.expr-motion-float     { animation: mFloat 2.8s ease-in-out infinite; }
+.expr-motion-spinHop   { animation: mSpinHop 0.85s ease-out; }
+
+@keyframes mIdle    { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-2px) scale(1.02); } }
+@keyframes mBounce  { 0%,100% { transform: translateY(0) scale(1); } 35% { transform: translateY(-8px) scale(1.08,0.92); } 70% { transform: translateY(2px) scale(0.96,1.04); } }
+@keyframes mNod     { 0%,100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+@keyframes mShake   { 0%,100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-5px) rotate(-3deg); } 75% { transform: translateX(5px) rotate(3deg); } }
+@keyframes mTiltL   { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-9deg); } }
+@keyframes mTiltR   { 0%,100% { transform: rotate(0); } 50% { transform: rotate(9deg); } }
+@keyframes mWobble  { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); } }
+@keyframes mZoomIn  { 0% { transform: scale(0.86); } 60% { transform: scale(1.1); } 100% { transform: scale(1); } }
+@keyframes mFloat   { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes mSpinHop { 0% { transform: rotate(0) scale(0.94); } 50% { transform: rotate(10deg) scale(1.08); } 100% { transform: rotate(0) scale(1); } }

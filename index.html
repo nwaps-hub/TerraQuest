@@ -28,11 +28,16 @@
 <canvas id="confettiCanvas"></canvas>
 
 <header>
-  <button class="pill-btn" id="profileSwitchBtn" onclick="UI.openProfileModal()">
-    <span id="hdrAvatar"></span>
-    <span id="hdrName">Nwaps</span>
-    <span id="hdrAdminBadge" class="admin-tag" style="display:none;">ADMIN</span>
-  </button>
+  <div style="display:flex; align-items:center; gap:6px;">
+    <button class="pill-btn title-home-btn" id="homeTitleBtn" onclick="App.goHome()" title="Volver al inicio">
+      🌍 <span>TerraQuest</span>
+    </button>
+    <button class="pill-btn" id="profileSwitchBtn" onclick="UI.openProfileModal()">
+      <span id="hdrAvatar"></span>
+      <span id="hdrName">Nwaps</span>
+      <span id="hdrAdminBadge" class="admin-tag" style="display:none;">ADMIN</span>
+    </button>
+  </div>
 
   <div class="header-actions">
     <button class="pill-btn" id="themeCycleBtn" onclick="UI.openThemeModal()" title="Estilo visual">
@@ -99,45 +104,20 @@
         <span id="startPlayText">PLAY NOW!</span>
       </button>
 
-      <!-- Sección de Especiales Regionales (España, Azores y EE. UU.) -->
-      <div class="specials-box">
-        <div class="specials-title" id="specialsTitle">✨ Geographic Specials</div>
-        <div class="specials-grid">
-          <button class="special-card" onclick="Game.start('spain')">
-            <span class="sp-flag">🇪🇸</span>
-            <span class="sp-name" id="spNameESP">España</span>
-            <span class="sp-sub" id="spSubESP">CCAA, ríos y picos</span>
-          </button>
-          <button class="special-card" onclick="Game.start('azores')">
-            <span class="sp-flag">🇵🇹</span>
-            <span class="sp-name" id="spNamePRT">Azores</span>
-            <span class="sp-sub" id="spSubPRT">9 islas y volcanes</span>
-          </button>
-          <button class="special-card" onclick="Game.start('usa')">
-            <span class="sp-flag">🇺🇸</span>
-            <span class="sp-name" id="spNameUSA">EE. UU.</span>
-            <span class="sp-sub" id="spSubUSA">Estados, ríos y parques</span>
-          </button>
-          <button class="special-card" onclick="Game.start('canada')">
-            <span class="sp-flag">🇨🇦</span>
-            <span class="sp-name" id="spNameCAN">Canadá</span>
-            <span class="sp-sub" id="spSubCAN">Provincias, lagos y ríos</span>
-          </button>
-          <button class="special-card" onclick="Game.start('italy')">
-            <span class="sp-flag">🇮🇹</span>
-            <span class="sp-name" id="spNameITA">Italia</span>
-            <span class="sp-sub" id="spSubITA">Regiones, ríos y Etna</span>
-          </button>
-          <button class="special-card" onclick="Game.start('japan')">
-            <span class="sp-flag">🇯🇵</span>
-            <span class="sp-name" id="spNameJPN">Japón</span>
-            <span class="sp-sub" id="spSubJPN">Islas, Fuji y templos</span>
-          </button>
-          <button class="special-card" onclick="Game.start('egypt')">
-            <span class="sp-flag">🇪🇬</span>
-            <span class="sp-name" id="spNameEGY">Egipto</span>
-            <span class="sp-sub" id="spSubEGY">Nilo, templos y Guiza</span>
-          </button>
+      <!-- Sección simplificada de Especiales Geográficos (Desplegable) -->
+      <div class="specials-box specials-compact">
+        <div class="specials-title" id="specialsTitle">✨ Especiales Geográficos</div>
+        <div class="specials-row">
+          <select id="specialSelect" class="search-bar specials-select" aria-label="Especiales Geográficos">
+            <option value="spain" id="spOptESP">🇪🇸 España — CCAA, ríos y picos</option>
+            <option value="azores" id="spOptPRT">🇵🇹 Azores — 9 islas y volcanes</option>
+            <option value="usa" id="spOptUSA">🇺🇸 EE. UU. — Estados, ríos y parques</option>
+            <option value="canada" id="spOptCAN">🇨🇦 Canadá — Provincias, lagos y ríos</option>
+            <option value="italy" id="spOptITA">🇮🇹 Italia — Regiones, ríos y Etna</option>
+            <option value="japan" id="spOptJPN">🇯🇵 Japón — Islas, Fuji y templos</option>
+            <option value="egypt" id="spOptEGY">🇪🇬 Egipto — Nilo, templos y Guiza</option>
+          </select>
+          <button class="mini-btn visited-on specials-go-btn" id="specialPlayBtn" onclick="Game.startSpecialSelect()">▶ Jugar</button>
         </div>
       </div>
 
@@ -176,7 +156,7 @@
         <div class="geobit-character mini" id="geobitQuizChar" onclick="GeoBit.interact()">
           <div class="geobit-body-bob">
             <div class="geobit-head-tilt">
-              <div id="geobitHomeFace" class="geobit-face-mount"></div>
+              <div id="geobitQuizFace" class="geobit-face-mount"></div>
               <span class="geobit-antenna-glow"></span>
             </div>
           </div>
@@ -239,8 +219,10 @@
       </div>
     </div>
 
-    <!-- Ficha fija del país seleccionado al tocar en el mapa -->
-    <div id="countryCardSlot" style="display:none; margin-bottom:10px;"></div>
+    <!-- Ventana flotante de ficha del país (se abre sobre todo hasta cerrarla) -->
+    <div class="modal-backdrop" id="countrySpotlightModal" onclick="if(event.target===this) Explore.resetZoom()">
+      <div class="modal-card pop-in" id="countryCardSlot" style="max-width:480px;"></div>
+    </div>
 
     <input type="search" id="searchInput" class="search-bar" placeholder="🔍 Search country, capital or city..." oninput="Explore.renderList()" />
 

@@ -186,6 +186,37 @@ function localizeContinent(cont, isEs) {
   return map[cont] || cont;
 }
 
+const ISO2_MAP = {
+  AFG:"af",ALB:"al",DZA:"dz",AND:"ad",AGO:"ao",ATG:"ag",ARG:"ar",ARM:"am",AUS:"au",AUT:"at",
+  AZE:"az",BHS:"bs",BHR:"bh",BGD:"bd",BRB:"bb",BLR:"by",BEL:"be",BLZ:"bz",BEN:"bj",BTN:"bt",
+  BOL:"bo",BIH:"ba",BWA:"bw",BRA:"br",BRN:"bn",BGR:"bg",BFA:"bf",BDI:"bi",CPV:"cv",KHM:"kh",
+  CMR:"cm",CAN:"ca",CAF:"cf",TCD:"td",CHL:"cl",CHN:"cn",COL:"co",COM:"km",COG:"cg",COD:"cd",
+  CRI:"cr",CIV:"ci",HRV:"hr",CUB:"cu",CYP:"cy",CZE:"cz",DNK:"dk",DJI:"dj",DMA:"dm",DOM:"do",
+  ECU:"ec",EGY:"eg",SLV:"sv",GNQ:"gq",ERI:"er",EST:"ee",SWZ:"sz",ETH:"et",FJI:"fj",FIN:"fi",
+  FRA:"fr",GAB:"ga",GMB:"gm",GEO:"ge",DEU:"de",GHA:"gh",GRC:"gr",GRD:"gd",GTM:"gt",GIN:"gn",
+  GNB:"gw",GUY:"gy",HTI:"ht",HND:"hn",HUN:"hu",ISL:"is",IND:"in",IDN:"id",IRN:"ir",IRQ:"iq",
+  IRL:"ie",ISR:"il",ITA:"it",JAM:"jm",JPN:"jp",JOR:"jo",KAZ:"kz",KEN:"ke",KIR:"ki",PRK:"kp",
+  KOR:"kr",KWT:"kw",KGZ:"kg",LAO:"la",LVA:"lv",LBN:"lb",LSO:"ls",LBR:"lr",LBY:"ly",LIE:"li",
+  LTU:"lt",LUX:"lu",MDG:"mg",MWI:"mw",MYS:"my",MDV:"mv",MLI:"ml",MLT:"mt",MHL:"mh",MRT:"mr",
+  MUS:"mu",MEX:"mx",FSM:"fm",MDA:"md",MCO:"mc",MNG:"mn",MNE:"me",MAR:"ma",MOZ:"mz",MMR:"mm",
+  NAM:"na",NRU:"nr",NPL:"np",NLD:"nl",NZL:"nz",NIC:"ni",NER:"ne",NGA:"ng",MKD:"mk",NOR:"no",
+  OMN:"om",PAK:"pk",PLW:"pw",PAN:"pa",PNG:"pg",PRY:"py",PER:"pe",PHL:"ph",POL:"pl",PRT:"pt",
+  QAT:"qa",ROU:"ro",RUS:"rus",RWA:"rw",KNA:"kn",LCA:"lc",VCT:"vc",WSM:"ws",SMR:"sm",STP:"st",
+  SAU:"sa",SEN:"sn",SRB:"rs",SYC:"sc",SLE:"sl",SGP:"sg",SVK:"sk",SVN:"si",SLB:"sb",SOM:"so",
+  ZAF:"za",SSD:"ss",ESP:"es",LKA:"lk",SDN:"sd",SUR:"sr",SWE:"se",CHE:"ch",SYR:"sy",TJK:"tj",
+  TZA:"tz",THA:"th",TLS:"tl",TGO:"tg",TON:"to",TTO:"tt",TUN:"tn",TUR:"tr",TKM:"tm",TUV:"tv",
+  UGA:"ug",UKR:"ua",ARE:"ae",GBR:"gb",USA:"us",URY:"uy",UZB:"uz",VUT:"vu",VAT:"va",VEN:"ve",
+  VNM:"vn",YEM:"ye",ZMB:"zm",ZWE:"zw"
+};
+
+function flagImgHtml(iso, size = "sm", alt = "") {
+  const code = ISO2_MAP[String(iso || "").toUpperCase()];
+  if (!code) return `<span class="flag-emoji">${escapeHtml(alt || iso || "")}</span>`;
+  const cls = size === "lg" ? "flag-img flag-img-lg" : size === "md" ? "flag-img flag-img-md" : "flag-img flag-img-sm";
+  const width = size === "lg" ? 160 : 80;
+  return `<img class="${cls}" src="https://flagcdn.com/w${width}/${code}.png" alt="${escapeHtml(alt || iso)}" loading="lazy" onerror="this.outerHTML='<span class=\'flag-emoji\'>${escapeHtml(alt || iso)}</span>'" />`;
+}
+
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
@@ -497,6 +528,13 @@ const App = {
   worldFeatures: [],
   bannerImg: null,
 
+  goHome() {
+    if (window.Game && Game.inProgress) {
+      Game.quit();
+    }
+    UI.showTab("play");
+  },
+
   isAdmin() {
     return this.getActive().name.toLowerCase() === "nwaps";
   },
@@ -648,21 +686,15 @@ const App = {
     setTxt("teamsHeading", isEs ? "🛡️ Equipos Familiares" : "🛡️ Family Teams");
     setTxt("tournamentsHeading", isEs ? "🏟️ Torneos Familiares" : "🏟️ Family Tournaments");
 
-    // Especiales cards
-    setTxt("spNameESP", isEs ? "España" : "Spain");
-    setTxt("spSubESP", isEs ? "CCAA, ríos y picos" : "Regions, rivers & peaks");
-    setTxt("spNamePRT", isEs ? "Azores" : "Azores");
-    setTxt("spSubPRT", isEs ? "9 islas y volcanes" : "9 islands & volcanoes");
-    setTxt("spNameUSA", isEs ? "EE. UU." : "USA");
-    setTxt("spSubUSA", isEs ? "Estados, ríos y parques" : "States, rivers & parks");
-    setTxt("spNameCAN", isEs ? "Canadá" : "Canada");
-    setTxt("spSubCAN", isEs ? "Provincias, lagos y ríos" : "Provinces, lakes & rivers");
-    setTxt("spNameITA", isEs ? "Italia" : "Italy");
-    setTxt("spSubITA", isEs ? "Regiones, ríos y Etna" : "Regions, rivers & Etna");
-    setTxt("spNameJPN", isEs ? "Japón" : "Japan");
-    setTxt("spSubJPN", isEs ? "Islas, Fuji y templos" : "Islands, Fuji & temples");
-    setTxt("spNameEGY", isEs ? "Egipto" : "Egypt");
-    setTxt("spSubEGY", isEs ? "Nilo, templos y Guiza" : "Nile, temples & Giza");
+    // Especiales desplegable
+    setTxt("spOptESP", isEs ? "🇪🇸 España — CCAA, ríos y picos" : "🇪🇸 Spain — Regions, rivers & peaks");
+    setTxt("spOptPRT", isEs ? "🇵🇹 Azores — 9 islas y volcanes" : "🇵🇹 Azores — 9 islands & volcanoes");
+    setTxt("spOptUSA", isEs ? "🇺🇸 EE. UU. — Estados, ríos y parques" : "🇺🇸 USA — States, rivers & parks");
+    setTxt("spOptCAN", isEs ? "🇨🇦 Canadá — Provincias, lagos y ríos" : "🇨🇦 Canada — Provinces, lakes & rivers");
+    setTxt("spOptITA", isEs ? "🇮🇹 Italia — Regiones, ríos y Etna" : "🇮🇹 Italy — Regions, rivers & Etna");
+    setTxt("spOptJPN", isEs ? "🇯🇵 Japón — Islas, Fuji y templos" : "🇯🇵 Japan — Islands, Fuji & temples");
+    setTxt("spOptEGY", isEs ? "🇪🇬 Egipto — Nilo, templos y Guiza" : "🇪🇬 Egypt — Nile, temples & Giza");
+    setTxt("specialPlayBtn", isEs ? "▶ Jugar" : "▶ Play");
 
     setTxt("badgesHelpHint", isEs
       ? "Toca cualquier insignia (desbloqueada o pendiente) para ver su requisito y tu progreso actual."
@@ -1360,10 +1392,11 @@ const Explore = {
   },
 
   renderSelectedCard(iso) {
+    const modal = document.getElementById("countrySpotlightModal");
     const slot = document.getElementById("countryCardSlot");
-    if (!slot) return;
+    if (!modal || !slot) return;
     if (!iso) {
-      slot.style.display = "none";
+      modal.classList.remove("open");
       slot.innerHTML = "";
       return;
     }
@@ -1381,19 +1414,23 @@ const Explore = {
     const langVal = g ? (isEs ? g.langEs : g.langEn) : (isEs ? "Según región" : "Regional");
     const currVal = g ? (isEs ? g.currEs : g.currEn) : "—";
     const areaVal = g ? g.area : `${meta.lat.toFixed(1)}°, ${meta.lon.toFixed(1)}°`;
+    const guideObj = g && g.guide ? g.guide : null;
+    const summaryVal = guideObj ? (isEs ? guideObj.summaryEs : guideObj.summaryEn) : getCountryFunFact(meta, lang);
+    const bestTimeVal = guideObj ? (isEs ? (guideObj.bestTimeEs || guideObj.tipEs) : (guideObj.bestTimeEn || guideObj.bestTimeEs || guideObj.tipEn)) : "";
+    const foodVal = guideObj ? (isEs ? (guideObj.foodEs || "") : (guideObj.foodEn || guideObj.foodEs || "")) : "";
+    const itinVal = guideObj ? (isEs ? (guideObj.itineraryEs || "") : (guideObj.itineraryEn || guideObj.itineraryEs || "")) : "";
 
-    slot.style.display = "block";
     slot.innerHTML = `
-      <div class="country-spotlight-card">
+      <div class="country-spotlight-card" style="box-shadow:none; border:none; padding:0;">
         <div class="country-head">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-size:2rem; line-height:1;">${meta.flag}</span>
+          <div style="display:flex; align-items:center; gap:10px;">
+            ${flagImgHtml(meta.iso, "md", meta[lang])}
             <div>
-              <strong style="font-size:1.06rem;">${meta[lang]}</strong>
-              <div style="font-size:0.78rem; color:var(--muted);">🏛️ ${isEs ? meta.capEs : meta.capEn} · ${contLabel}</div>
+              <strong style="font-size:1.15rem;">${meta[lang]}</strong>
+              <div style="font-size:0.8rem; color:var(--muted);">🏛️ ${isEs ? meta.capEs : meta.capEn} · ${contLabel}</div>
             </div>
           </div>
-          <button class="mini-btn" onclick="Explore.resetZoom()" title="Cerrar ficha">✕</button>
+          <button class="mini-btn" onclick="Explore.resetZoom()" title="${isEs ? "Cerrar ficha" : "Close card"}">✕</button>
         </div>
 
         <div class="country-facts-row">
@@ -1401,18 +1438,27 @@ const Explore = {
           <div class="fact-pill">🗣️ <strong>${isEs ? "Idioma:" : "Lang:"}</strong> ${langVal}</div>
           <div class="fact-pill">💶 <strong>${isEs ? "Moneda:" : "Currency:"}</strong> ${currVal}</div>
           <div class="fact-pill">📐 <strong>${isEs ? "Superficie:" : "Area:"}</strong> ${areaVal}</div>
+          <div class="fact-pill">🧭 <strong>${isEs ? "Coords:" : "Coords:"}</strong> ${meta.lat.toFixed(1)}°, ${meta.lon.toFixed(1)}°</div>
+          <div class="fact-pill">🏷️ <strong>${isEs ? "Código:" : "Code:"}</strong> ${meta.iso}</div>
         </div>
 
-        ${g && g.guide ? `<div style="font-size:0.8rem; color:var(--muted); margin:4px 0 8px; line-height:1.35;">${isEs ? g.guide.summaryEs : g.guide.summaryEn}</div>` : ""}
+        <div class="country-extra-grid">
+          <div class="country-extra-box">📝 <strong>${isEs ? "Resumen:" : "Summary:"}</strong> ${summaryVal}</div>
+          ${bestTimeVal ? `<div class="country-extra-box">☀️ <strong>${isEs ? "Mejor época:" : "Best time:"}</strong> ${bestTimeVal}</div>` : ""}
+          ${foodVal ? `<div class="country-extra-box">🍽️ <strong>${isEs ? "Gastronomía:" : "Cuisine:"}</strong> ${foodVal}</div>` : ""}
+          ${itinVal ? `<div class="country-extra-box">🗓️ <strong>${isEs ? "Ruta sugerida:" : "Suggested route:"}</strong> ${itinVal}</div>` : ""}
+        </div>
+
         <div class="country-actions">
           <button class="mini-btn visited-on" onclick="UI.openGuideModal('${meta.iso}')">📖 ${isEs ? "Guía de viaje completa" : "Full travel guide"}</button>
           <button class="mini-btn" onclick="Game.practiceCountry('${meta.iso}')">🎯 ${isEs ? "Practicar" : "Practice"}</button>
           <button class="mini-btn ${isVis ? "visited-on" : ""}" onclick="Explore.toggleStatus('${meta.iso}', 'visited')">✈️ ${isEs ? "Visitado" : "Visited"}</button>
-          <button class="mini-btn ${isWish ? "wish-on" : ""}" onclick="Explore.toggleStatus('${meta.iso}', 'wish')">⭐ ${isEs ? "Desear" : "Wish"}</button>
+          <button class="mini-btn ${isWish ? "wish-on" : ""}" onclick="Explore.toggleStatus('${meta.iso}', 'wish')">⭐ ${isEs ? "Desear" : "Wishlist"}</button>
           <button class="mini-btn" onclick="Explore.openCityModal('${meta.iso}')">📍 ${isEs ? "Ciudades" : "Cities"} (${cities.length})</button>
         </div>
       </div>
     `;
+    modal.classList.add("open");
   },
 
   focusCountry(iso, scrollTop = false) {
@@ -1522,7 +1568,7 @@ const Explore = {
     p.cities = p.cities || {};
     p.cities[iso] = p.cities[iso] || [];
 
-    document.getElementById("cityModalTitle").textContent = `${meta.flag} Ciudades en ${meta[App.state.lang]}`;
+    document.getElementById("cityModalTitle").innerHTML = `${flagImgHtml(iso, "sm", meta[App.state.lang])} ${App.state.lang === "es" ? "Ciudades en" : "Cities in"} ${escapeHtml(meta[App.state.lang])}`;
     document.getElementById("cityGeocodeStatus").textContent = "";
     const existingNames = new Set(p.cities[iso].map(c => c.name.toLowerCase()));
 
@@ -1671,7 +1717,7 @@ const Explore = {
         <div class="country-item ${isFocused ? "focused-card" : ""}">
           <div class="country-head">
             <div>
-              <strong style="font-size:1rem;">${c.flag} ${c[lang]}</strong>
+              <strong style="font-size:1rem; display:inline-flex; align-items:center; gap:7px;">${flagImgHtml(c.iso, "sm", c[lang])} ${c[lang]}</strong>
               <div style="font-size:0.78rem; color:var(--muted);">🏛️ ${lang === "es" ? c.capEs : c.capEn}</div>
             </div>
             <button class="mini-btn" onclick="Explore.focusCountry('${c.iso}', true)">🗺️ Zoom</button>
@@ -1681,10 +1727,10 @@ const Explore = {
               <strong style="cursor:pointer;" onclick="Explore.removeCity('${c.iso}', ${idx})">×</strong>
             </span>`).join("")}</div>` : ""}
           <div class="country-actions">
-            <button class="mini-btn" onclick="Game.practiceCountry('${c.iso}')">🎯 Practicar</button>
-            <button class="mini-btn ${isVis ? "visited-on" : ""}" onclick="Explore.toggleStatus('${c.iso}', 'visited')">✈️ Visitado</button>
-            <button class="mini-btn ${isWish ? "wish-on" : ""}" onclick="Explore.toggleStatus('${c.iso}', 'wish')">⭐ Desear</button>
-            <button class="mini-btn" onclick="Explore.openCityModal('${c.iso}')">📍 Ciudades (${cities.length})</button>
+            <button class="mini-btn" onclick="Game.practiceCountry('${c.iso}')">🎯 ${lang === "es" ? "Practicar" : "Practice"}</button>
+            <button class="mini-btn ${isVis ? "visited-on" : ""}" onclick="Explore.toggleStatus('${c.iso}', 'visited')">✈️ ${lang === "es" ? "Visitado" : "Visited"}</button>
+            <button class="mini-btn ${isWish ? "wish-on" : ""}" onclick="Explore.toggleStatus('${c.iso}', 'wish')">⭐ ${lang === "es" ? "Desear" : "Wishlist"}</button>
+            <button class="mini-btn" onclick="Explore.openCityModal('${c.iso}')">📍 ${lang === "es" ? "Ciudades" : "Cities"} (${cities.length})</button>
           </div>
         </div>
       `;
@@ -2306,6 +2352,12 @@ const Game = {
     return bank.sort(() => Math.random() - 0.5).slice(0, count);
   },
 
+  startSpecialSelect() {
+    const sel = document.getElementById("specialSelect");
+    const mode = sel && sel.value ? sel.value : "spain";
+    this.start(mode);
+  },
+
   start(overrideMode) {
     const mode = overrideMode || this.selectedMode;
     this.selectedMode = mode;
@@ -2709,7 +2761,7 @@ const Game = {
     let askCapitals = false;
 
     if (mode === "flags") {
-      media.innerHTML = `<div class="flag-display">${current.flag}</div>`;
+      media.innerHTML = `<div>${flagImgHtml(current.iso, "lg", current[lang])}</div>`;
       prompt.textContent = lang === "es" ? "¿A qué país pertenece esta bandera?" : "Which country has this flag?";
       GeoBit.quizSay(lang === "es" ? "Observa bien los colores y símbolos de esta bandera..." : "Look closely at the colors and symbols on this flag...");
     } else if (mode === "silhouette") {
@@ -2721,7 +2773,7 @@ const Game = {
       prompt.textContent = lang === "es" ? "¿Qué país está señalado en el mapa?" : "Which country is highlighted on the map?";
       GeoBit.quizSay(lang === "es" ? "Fíjate en el continente y la chincheta roja pulsante." : "Look at the continent and the pulsing red pin.");
     } else {
-      media.innerHTML = `<div class="flag-display">${current.flag}</div>`;
+      media.innerHTML = `<div>${flagImgHtml(current.iso, "lg", current[lang])}</div>`;
       prompt.textContent = lang === "es" ? `¿Cuál es la capital de ${current.es}?` : `What is the capital of ${current.en}?`;
       askCapitals = true;
       GeoBit.quizSay(lang === "es" ? `Piensa en la capital de ${current.es}...` : `Think about the capital of ${current.en}...`);
@@ -2831,7 +2883,7 @@ const Game = {
       if (this.selectedMode === "survival") this.lives--;
       p.mistakes = Array.from(new Set([...(p.mistakes || []), current.iso]));
 
-      const correctAnswerText = `${current.flag} ${current[lang]} (${lang === "es" ? current.capEs : current.capEn})`;
+      const correctAnswerText = `${current[lang]} (${lang === "es" ? current.capEs : current.capEn})`;
       fbTitle.textContent = lang === "es"
         ? `❌ La respuesta correcta era: ${correctAnswerText}`
         : `❌ The correct answer was: ${correctAnswerText}`;

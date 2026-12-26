@@ -1174,8 +1174,9 @@ const Explore = {
           <div class="fact-pill">📐 <strong>${isEs ? "Superficie:" : "Area:"}</strong> ${areaVal}</div>
         </div>
 
+        ${g && g.guide ? `<div style="font-size:0.8rem; color:var(--muted); margin:4px 0 8px; line-height:1.35;">${isEs ? g.guide.summaryEs : g.guide.summaryEn}</div>` : ""}
         <div class="country-actions">
-          <button class="mini-btn visited-on" onclick="UI.openGuideModal('${meta.iso}')">📖 ${isEs ? "Aprende más" : "Learn more"}</button>
+          <button class="mini-btn visited-on" onclick="UI.openGuideModal('${meta.iso}')">📖 ${isEs ? "Guía de viaje completa" : "Full travel guide"}</button>
           <button class="mini-btn" onclick="Game.practiceCountry('${meta.iso}')">🎯 ${isEs ? "Practicar" : "Practice"}</button>
           <button class="mini-btn ${isVis ? "visited-on" : ""}" onclick="Explore.toggleStatus('${meta.iso}', 'visited')">✈️ ${isEs ? "Visitado" : "Visited"}</button>
           <button class="mini-btn ${isWish ? "wish-on" : ""}" onclick="Explore.toggleStatus('${meta.iso}', 'wish')">⭐ ${isEs ? "Desear" : "Wish"}</button>
@@ -2010,6 +2011,72 @@ const Game = {
     return bank.sort(() => Math.random() - 0.5).slice(0, count);
   },
 
+
+  buildEgyptQuestions(count) {
+    if (typeof EGYPT_DATA === "undefined") return [];
+    const lang = App.state.lang;
+    const isEs = lang === "es";
+    const bank = [];
+
+    EGYPT_DATA.regions.forEach(rg => {
+      const others = EGYPT_DATA.regions.filter(o => o.id !== rg.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "egypt",
+        topic: isEs ? "🇪🇬 Egipto · Regiones" : "🇪🇬 Egypt · Regions",
+        icon: "🇪🇬",
+        prompt: isEs ? "¿Qué región o zona de Egipto está señalada en el mapa?" : "Which region of Egypt is highlighted on the map?",
+        lat: rg.lat, lon: rg.lon,
+        correctLabel: isEs ? rg.es : rg.en,
+        options: [isEs ? rg.es : rg.en, ...others.map(o => isEs ? o.es : o.en)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rg.factEs : rg.factEn
+      });
+      bank.push({
+        isSpecial: true,
+        specialType: "egypt",
+        topic: isEs ? "🏛️ Egipto · Ciudades" : "🇪🇬 Egypt · Cities",
+        icon: "🏛️",
+        prompt: isEs ? `¿Cuál es la ciudad principal de ${rg.es}?` : `What is the main city of ${rg.en}?`,
+        lat: rg.lat, lon: rg.lon,
+        correctLabel: rg.capEs,
+        options: [rg.capEs, ...others.map(o => o.capEs)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rg.factEs : rg.factEn
+      });
+    });
+
+    EGYPT_DATA.landmarks.forEach(lm => {
+      const others = EGYPT_DATA.regions.filter(o => o.es !== lm.regionEs).sort(() => Math.random() - 0.5).slice(0, 3);
+      bank.push({
+        isSpecial: true,
+        specialType: "egypt",
+        topic: isEs ? "🗿 Egipto · Maravillas y Templos" : "🇪🇬 Egypt · Wonders & Temples",
+        icon: "🏜️",
+        prompt: isEs ? `¿En qué zona se encuentra "${lm.nameEs}" (${lm.typeEs})?` : `In which area is "${lm.nameEn}" located?`,
+        lat: lm.lat, lon: lm.lon,
+        correctLabel: lm.regionEs,
+        options: [lm.regionEs, ...others.map(o => o.es)].sort(() => Math.random() - 0.5),
+        funFact: isEs ? lm.factEs : lm.factEn
+      });
+    });
+
+    EGYPT_DATA.rivers.forEach(rv => {
+      const others = ["Mar Rojo", "Océano Índico", "Lago Victoria"];
+      bank.push({
+        isSpecial: true,
+        specialType: "egypt",
+        topic: isEs ? "🌊 Egipto · El Río Nilo" : "🇪🇬 Egypt · The Nile",
+        icon: "🌊",
+        prompt: isEs ? `¿Dónde desemboca el río ${rv.nameEs} (${rv.length} km)?` : `Where does the ${rv.nameEn} flow into?`,
+        lat: rv.lat, lon: rv.lon, riverPath: rv.path,
+        correctLabel: rv.mouthEs,
+        options: [rv.mouthEs, ...others].sort(() => Math.random() - 0.5),
+        funFact: isEs ? rv.factEs : rv.factEn
+      });
+    });
+
+    return bank.sort(() => Math.random() - 0.5).slice(0, count);
+  },
+
   start(overrideMode) {
     const mode = overrideMode || this.selectedMode;
     this.selectedMode = mode;
@@ -2027,6 +2094,8 @@ const Game = {
       this.queue = this.buildItalyQuestions(App.state.questionsPerRound || 8);
     } else if (mode === "japan") {
       this.queue = this.buildJapanQuestions(App.state.questionsPerRound || 8);
+    } else if (mode === "egypt") {
+      this.queue = this.buildEgyptQuestions(App.state.questionsPerRound || 8);
     } else {
       if (mode === "review" && (p.mistakes || []).length) {
         pool = COUNTRIES.filter(c => p.mistakes.includes(c.iso));
@@ -2167,6 +2236,40 @@ const Game = {
         .map(f => {
           const isJpn = String(f.id).padStart(3, "0") === "392";
           return `<path d="${path(f) || ""}" fill="${isJpn ? "#fde68a" : "#e2e8f0"}" stroke="${isJpn ? "#b45309" : "#94a3b8"}" stroke-width="${isJpn ? 1.2 : 0.6}" />`;
+        }).join("");
+      let overlay = "";
+      if (Array.isArray(item.riverPath) && item.riverPath.length >= 2) {
+        const pts = item.riverPath.map(([lat, lon]) => proj([lon, lat])).filter(Boolean);
+        if (pts.length >= 2) {
+          const dStr = "M " + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" L ");
+          overlay += `<path d="${dStr}" fill="none" stroke="#1d4ed8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" />`;
+          overlay += `<path class="river-glow" d="${dStr}" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />`;
+        }
+      }
+      const pt = proj([item.lon, item.lat]);
+      if (pt) {
+        overlay += `<circle class="locate-pin-pulse" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="9" fill="#ef4444" />`;
+        overlay += `<circle cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.6" />`;
+      }
+      return `<div class="spain-map-box">
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+          <rect width="${w}" height="${h}" fill="#bfdbfe" />
+          ${landPaths}
+          ${overlay}
+        </svg>
+      </div>`;
+    }
+    if (item.specialType === "egypt") {
+      if (!App.worldFeatures.length || !window.d3) {
+        return `<div class="spain-map-box" style="display:flex;align-items:center;justify-content:center;font-weight:900;color:#1e3a8a;">🇪🇬 ${item.lat.toFixed(1)}°, ${item.lon.toFixed(1)}°</div>`;
+      }
+      const proj = d3.geoMercator().center([30.8, 26.8]).scale(780).translate([w / 2, h / 2]);
+      const path = d3.geoPath().projection(proj);
+      const landPaths = App.worldFeatures
+        .filter(f => ["818", "434", "729", "376", "400", "682", "275"].includes(String(f.id).padStart(3, "0")))
+        .map(f => {
+          const isEgy = String(f.id).padStart(3, "0") === "818";
+          return `<path d="${path(f) || ""}" fill="${isEgy ? "#fde68a" : "#e2e8f0"}" stroke="${isEgy ? "#b45309" : "#94a3b8"}" stroke-width="${isEgy ? 1.2 : 0.6}" />`;
         }).join("");
       let overlay = "";
       if (Array.isArray(item.riverPath) && item.riverPath.length >= 2) {
@@ -2342,7 +2445,7 @@ const Game = {
     if (current && (current.isSpain || current.isSpecial)) {
       document.getElementById("quizProgress").textContent = `${this.idx + 1} / ${this.queue.length}`;
       document.getElementById("quizProgressFill").style.width = `${Math.round((this.idx / Math.max(1, this.queue.length)) * 100)}%`;
-      document.getElementById("quizLives").textContent = current.specialType === "azores" ? "🇵🇹" : current.specialType === "usa" ? "🇺🇸" : current.specialType === "canada" ? "🇨🇦" : current.specialType === "italy" ? "🇮🇹" : current.specialType === "japan" ? "🇯🇵" : "🇪🇸";
+      document.getElementById("quizLives").textContent = current.specialType === "azores" ? "🇵🇹" : current.specialType === "usa" ? "🇺🇸" : current.specialType === "canada" ? "🇨🇦" : current.specialType === "italy" ? "🇮🇹" : current.specialType === "japan" ? "🇯🇵" : current.specialType === "egypt" ? "🇪🇬" : "🇪🇸";
       const comboEl = document.getElementById("quizComboBadge");
       if (comboEl) {
         comboEl.style.display = p.streak >= 2 ? "inline-block" : "none";
